@@ -5,23 +5,23 @@ const PLANES={
  albatross:{n:'Albatross',d:'Twin engines and a deep hull. Carries double parcels and shrugs off big waves.',cost:45,vmax:100,thr:8.4,stall:25,roll:.72,turn:.92,land:1.75,hold:2,len:6},
  kestrel:{n:'Kestrel',d:'A racing seaplane built to win one trophy. Lands fast.',cost:70,vmax:136,thr:13,stall:31,roll:1.45,turn:1.12,land:.95,hold:1,len:4.4},
  comet:{n:'Comet',d:'Experimental. The faster you go, the quieter everything gets.',cost:130,vmax:205,thr:22,stall:35,roll:1.6,turn:1.2,land:1.05,hold:1,len:4.6}};
-const F={p:new V3(-5240,1,5430),v:new V3,psi:0,th:0,ph:0,dps:0,V:0,thr:0,rpm:0,water:true,moored:null,kind:'petrel',S:PLANES.petrel,crash:0,vy:0,g:1,load:0,bump:0,roll:0,rollT:0,agl:0,wl:0,eng:0,up:{e:0,f:0,w:0},stat:{td:null},inp:{x:0,y:0,b:0,s:0},ap:null,sink:0,wind:0,flaps:0,air:0};
+const F={p:new V3(-5240,1,5430),v:new V3,psi:0,th:0,ph:0,dps:0,V:0,thr:0,rpm:0,water:true,moored:null,kind:'petrel',S:PLANES.petrel,crash:0,vy:0,g:1,load:0,bump:0,roll:0,rollT:0,agl:0,wl:0,eng:0,up:{e:0,f:0,w:0},stat:{td:null},inp:{x:0,y:0,b:0,s:0},ap:null,sink:0,wind:0,flaps:0,air:0,lo:0};
 const fwd=(o=new V3)=>o.set(-Math.sin(F.psi)*Math.cos(F.th),Math.sin(F.th),-Math.cos(F.psi)*Math.cos(F.th));
 const keys={};let steer='keys',invY=false;const mouse={x:0,y:0,on:false};
 function readInput(dt){const i=F.inp;let x=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0),y=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0);if(invY)y=-y;
  if(steer=='mouse'&&!x&&!y){const dz=v=>Math.abs(v)<.06?0:Math.sign(v)*Math.pow((Math.abs(v)-.06)/.94,1.35);x=clamp(dz(mouse.x)*1.25,-1,1);y=clamp(-dz(mouse.y)*1.25,-1,1)}
  if(F.ap){x=F.ap.x;y=F.ap.y}i.x=damp(i.x,x,x?6.5:9,dt);i.y=damp(i.y,y,y?5.5:8,dt);i.b=F.ap?F.ap.b:(keys.ShiftLeft||keys.ShiftRight||keys.KeyF?1:0);i.s=F.ap?F.ap.s:(keys.Space?1:0)}
-const _v=new V3,_f1=new V3,_f2=new V3;
+const EDGE=12600;const _v=new V3,_f1=new V3,_f2=new V3;
 let onCrash=()=>{},onTouch=()=>{},onLift=()=>{};
 function hitTest(p){for(const c of colliders){if(p.y<c.y0-2||p.y>c.y1+1.5)continue;if(c.seg){const[a,b,d,e]=c.seg,dx=d-a,dz=e-b,t=clamp(((p.x-a)*dx+(p.z-b)*dz)/(dx*dx+dz*dz));if(Math.hypot(p.x-a-dx*t,p.z-b-dz*t)<c.r+1.2)return c}else if(Math.hypot(p.x-c.x,p.z-c.z)<c.r+1.6)return c}return null}
-function setPlane(x,z,psi,air=0,V=0){F.wl=waterLevel(x,z);F.p.set(x,F.wl+air+1.7,z);F.psi=psi;F.th=0;F.ph=0;F.dps=0;F.V=V;F.v.copy(fwd()).multiplyScalar(V);F.water=!air;F.vy=0;F.crash=0;F.sink=0;F.moored=null;F.roll=0;F.thr=air?.62:0}
+function setPlane(x,z,psi,air=0,V=0){F.wl=waterLevel(x,z);F.p.set(x,F.wl+air+1.7,z);F.psi=psi;F.th=0;F.ph=0;F.dps=0;F.V=V;F.v.copy(fwd()).multiplyScalar(V);F.water=!air;F.vy=0;F.crash=0;F.sink=0;F.moored=null;F.roll=0;F.lo=0;F.thr=air?.62:0}
 function physics(dt){const S=F.S,i=F.inp,t=G.uTime.value,up=F.up;readInput(dt);
  if(F.moored){F.V=0;const m=F.moored;F.psi+=Math.atan2(Math.sin(m.psi-F.psi),Math.cos(m.psi-F.psi))*Math.min(1,dt*1.6);F.p.x=damp(F.p.x,m.x,1.5,dt);F.p.z=damp(F.p.z,m.z,1.5,dt);F.thr=damp(F.thr,0,2,dt);F.eng=damp(F.eng,0,.9,dt);floatOn(dt);return}
- const tgt=i.b?1:i.s?0:F.water?.0:.62;F.thr=damp(F.thr,tgt,i.b||i.s?2.2:1.1,dt);F.eng=damp(F.eng,F.water&&!i.b&&F.V<2?.22:.35+F.thr*.65,1.8,dt);F.wl=waterLevel(F.p.x,F.p.z);
+ if(i.b||F.water)F.lo=0;else if(i.s)F.lo=1;const vs=S.stall*1.7/S.vmax;const tgt=i.b?1:i.s?0:F.water?.0:F.lo?.44*vs*vs/(1-vs/1.8)+.02:.62;F.thr=damp(F.thr,tgt,i.b||i.s?2.2:1.1,dt);F.eng=damp(F.eng,F.water&&!i.b&&F.V<2?.22:.35+F.thr*.65,1.8,dt);F.wl=waterLevel(F.p.x,F.p.z);
  const vmax=S.vmax*(1+up.e*.09),k=S.thr*.44/(vmax*vmax),T=S.thr*(1+up.e*.07)*F.thr*Math.max(.25,1-F.V/(vmax*1.8));const rough=look.sea[0]*shelAt(F.p.x,F.p.z);
  if(F.water){/* on the floats */
   const V=F.V,pl=smooth(8,20,V);let drag=.10*V+.012*V*V*(1-pl)+.0011*V*V*pl+(i.s?1.6+V*.10:0);if(V<9&&!i.b)drag+=V*.16;F.V=Math.max(i.s&&V<.5?0:0,V+(T*1.12-drag)*dt);if(!i.b&&!i.s&&F.V<1.2)F.V=damp(F.V,.0,.5,dt);
-  const st=V<14?lerp(.35,.95,smooth(.2,7,V)):lerp(.95,.22,smooth(14,34,V));F.dps=damp(F.dps,-i.x*st*(V<.4&&!i.b?.25:1),3.2,dt);F.psi+=F.dps*dt;floatOn(dt);F.air=0;
+  const st=V<14?lerp(.35,.66,smooth(.2,7,V)):lerp(.66,.22,smooth(14,34,V));F.dps=damp(F.dps,-i.x*st*(V<.4&&!i.b?.25:1),3.2,dt);F.psi+=F.dps*dt;floatOn(dt);F.air=0;
   F.p.x+=-Math.sin(F.psi)*F.V*dt;F.p.z+=-Math.cos(F.psi)*F.V*dt;
   const lo=S.stall*(1-up.w*.10)*1.10;if(F.V>lo&&(i.y>.15||F.V>lo*1.22)){F.water=false;F.air=0;F.vy=1.6;F.p.y+=.25;F.th=.07;F.v.set(-Math.sin(F.psi)*F.V,1.6,-Math.cos(F.psi)*F.V);onLift()}
   /* running aground */const gx=F.p.x-Math.sin(F.psi)*3.4,gz=F.p.z-Math.cos(F.psi)*3.4,g=landH(gx,gz);if(g>F.wl-.55){if(F.V>13)return doCrash('the shore');F.V*=Math.exp(-dt*5);F.p.x+=Math.sin(F.psi)*dt*2.2;F.p.z+=Math.cos(F.psi)*dt*2.2;F.bump=.3}
@@ -30,19 +30,19 @@ function physics(dt){const S=F.S,i=F.inp,t=G.uTime.value,up=F.up;readInput(dt);
  /* in the air: bank to turn, trade height for speed */
  F.air+=dt;const V=Math.max(F.V,1),stall=S.stall*(1-up.w*.10);const auth=clamp((V-stall*.55)/(stall*.8));
  const tb=(Math.sin(t*1.9)+Math.sin(t*3.13+1)+Math.sin(t*5.3+2)*.6)*.33,storm=look.rain*1.2+smooth(9,16,look.wind)*.5;
- let bank=-i.x*1.13,pit=i.y>0?i.y*.56:i.y*.72;if(Math.abs(i.y)<.03&&Math.abs(i.x)>.2)pit=.03;
+ let bank=-i.x*1.13,pit=i.y>0?i.y*.56:i.y*.72;const hw=F.p.y-F.wl-1.6,soft=!i.b&&hw<60&&landH(F.p.x,F.p.z)<F.wl-.4;if(soft){pit=Math.max(pit,-.07-hw*.011);const lb=.30+hw*.045;bank=clamp(bank,-lb,lb)}if(Math.abs(i.y)<.03&&Math.abs(i.x)>.2)pit=.03;
  const pr=2.7*S.roll*auth;F.ph+=clamp((bank-F.ph)*pr,-2.4*S.roll,2.4*S.roll)*dt+tb*storm*.10*dt;
- F.th+=clamp((pit-F.th)*(i.y?1.75:1.25)*auth,-1.05,.95)*dt+Math.sin(t*2.3)*storm*.05*dt;
+ F.th+=clamp((pit-F.th)*(i.y?1.75:1.25)*Math.max(auth,soft?.6:0)*(soft&&F.th<pit?1.9:1),-1.05,.95)*dt+Math.sin(t*2.3)*storm*.05*dt;
  if(F.rollT>0){F.rollT-=dt;F.roll=(1-clamp(F.rollT/1.15))*TAU*F.rollD;if(F.rollT<=0)F.roll=0}
  const turn=9.81*Math.tan(clamp(F.ph,-1.2,1.2))/Math.max(V,26)*1.30*S.turn;F.dps=damp(F.dps,turn*auth,4,dt);F.psi+=F.dps*dt;
  let a=T-k*V*V-(i.s?1.5+.0011*V*V:0)-Math.abs(F.ph)*.5-9.81*Math.sin(F.th)*.92;F.V=clamp(V+a*dt,6,vmax*1.35);
  /* lift falls away near the stall */
  const lift=smooth(stall*.62,stall*1.02,F.V);if(lift<1){F.th=damp(F.th,-.22,(1-lift)*1.4,dt)}F.sink=damp(F.sink,(1-lift)*9.5,1.4,dt);
- const ge=smooth(7,1.5,F.p.y-F.wl-1.6);fwd(_f1).multiplyScalar(F.V);_f1.y-=F.sink*(1-ge*.55);if(ge>0&&!i.b&&i.y<=0)_f1.y=Math.max(_f1.y,lerp(_f1.y,-2.6,ge*.75));
+ const ge=smooth(7,1.5,F.p.y-F.wl-1.6);fwd(_f1).multiplyScalar(F.V);_f1.y-=F.sink*(1-ge*.55);if(soft)_f1.y=Math.max(_f1.y,i.y<-.3?-3.5-hw*.42:-2.2-hw*.34);
  /* thermals over the volcano, gusts in weather */const dv=Math.hypot(F.p.x-VENT.x,F.p.z-VENT.z);_f1.y+=smooth(420,120,dv)*9*smooth(1600,500,F.p.y);_f1.x+=storm*3.5*Math.sin(t*.7+F.p.z*.004);_f1.z+=storm*3.5*Math.cos(t*.53+F.p.x*.004);_f1.y+=storm*2.2*tb;
- F.v.lerp(_f1,1-Math.exp(-dt*2.6*S.turn));F.p.addScaledVector(F.v,dt);F.vy=F.v.y;
+ F.v.lerp(_f1,1-Math.exp(-dt*(soft&&_f1.y>F.v.y?4.4:2.6)*S.turn));F.p.addScaledVector(F.v,dt);F.vy=F.v.y;
  if(F.p.y>2600)F.p.y=damp(F.p.y,2600,1,dt);
- const R=9800,rr=Math.hypot(F.p.x,F.p.z);F.edge=rr>R;if(rr>R){const h=Math.atan2(F.p.x,F.p.z);const d=Math.atan2(Math.sin(h-F.psi),Math.cos(h-F.psi));F.psi+=d*Math.min(1,dt*.55*smooth(R,R+900,rr))}
+ const R=EDGE,rr=Math.hypot(F.p.x,F.p.z);F.edge=rr>R;if(rr>R){const h=Math.atan2(F.p.x,F.p.z);const d=Math.atan2(Math.sin(h-F.psi),Math.cos(h-F.psi));F.psi+=d*Math.min(1,dt*.55*smooth(R,R+900,rr))}
  const g=landH(F.p.x,F.p.z);F.agl=F.p.y-Math.max(g,F.wl);
  if(F.p.y-g<1.9&&g>F.wl-.4)return doCrash(g>900?'the mountain':'the ground');
  const c=hitTest(F.p);if(c)return doCrash(c.n);

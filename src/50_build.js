@@ -58,9 +58,14 @@ void main(){vec3 P=vP,E=uCam-P;float dist=length(E);vec3 V=E/dist,N=normalize(vN
  float vis=farVis(P);if(dist<1400.)vis*=nearVis(P,normalize(vN)*(gl_FrontFacing?1.:-1.),gl_FragCoord.xy);
  vec3 c=surf(P,N,V,A,ro,me,ao,vis)+ex;
  if(p==7&&em<.01){float f=.04+.96*pow(1.-sat(dot(N,V)),5.);c=pano(reflect(-V,N),0.)*f+uSunCol*vis*pow(max(dot(reflect(-V,N),uSun),0.),900.)*8.;o=vec4(c,mix(.20,.92,f));return;}
- o=vec4(c,1);}`;
+#ifdef PLANE
+ o=vec4(c,0.);
+#else
+ o=vec4(c,1.);
+#endif
+}`;
 const solU={uGlowK:u(0),uP1:u(new V3(.52,.085,.045)),uP2:u(new V3(.80,.72,.56)),uP3:u(new V3(.045,.075,.095))};
-const solid=mat(SOL_VS,SOL_FS,solU,{side:THREE.DoubleSide}),solidI=mat(SOL_VS,SOL_FS,solU,{defines:{INST:1},side:THREE.DoubleSide}),solidT=mat(SOL_VS,SOL_FS,solU,{transparent:true,depthWrite:false,side:THREE.DoubleSide});
+const solid=mat(SOL_VS,SOL_FS,solU,{side:THREE.DoubleSide}),solidP=mat(SOL_VS,SOL_FS,solU,{defines:{PLANE:1},side:THREE.DoubleSide}),solidI=mat(SOL_VS,SOL_FS,solU,{defines:{INST:1},side:THREE.DoubleSide}),solidT=mat(SOL_VS,SOL_FS,solU,{transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:THREE.CustomBlending,blendSrc:THREE.SrcAlphaFactor,blendDst:THREE.OneMinusSrcAlphaFactor,blendSrcAlpha:THREE.ZeroFactor,blendDstAlpha:THREE.OneFactor});
 const depthFS=`out vec4 o;void main(){o=vec4(1);}`;
 const depM=mat(SOL_VS.replace(/out vec3 vP[^;]*;out vec4 vM;out float vS;/,'vec3 vP,vN,vL,vC,vLN;vec4 vM;float vS;'),depthFS,{},{side:THREE.DoubleSide}),depI=mat(SOL_VS.replace(/out vec3 vP[^;]*;out vec4 vM;out float vS;/,'vec3 vP,vN,vL,vC,vLN;vec4 vM;float vS;'),depthFS,{},{defines:{INST:1},side:THREE.DoubleSide});
 const mesh=(b,m=solid)=>{const o=new THREE.Mesh(b instanceof Builder?b.geo():b,m);return o};

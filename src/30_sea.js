@@ -34,7 +34,7 @@ const SEA_VS=`in vec3 position;uniform mat4 viewMatrix,projectionMatrix;uniform 
 void main(){vec2 q=position.xz+uCen;float d=length(vec3(position.x,uCam.y-uLvl,position.z));float sh=uLvl>5.?0.:textureLod(tShel,wuv(q),0.).r;
  float f0=smoothstep(5200.,1500.,d),f1=smoothstep(620.,180.,d);vec3 a=textureLod(tA0,q/${f1(CAS[0].L)},0.).xyz*uAmp.x*f0*mix(.06,1.,sh)+textureLod(tA1,q/${f1(CAS[1].L)},0.).xyz*uAmp.y*f1*mix(.45,1.,sh);
  vQ=q;vH=a.y;vec3 P=vec3(q.x+a.x*uChop,uLvl+a.y,q.y+a.z*uChop);vP=P;gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);}`;
-const SEA_FS=LIGHT+`in vec3 vP;in vec2 vQ;in float vH;out vec4 o;uniform sampler2D tA0,tA1,tA2,tB0,tB1,tB2,tWake;uniform vec3 uAmp;uniform float uChop,uLvl,uFoam,uBio;uniform vec4 uWakeA;uniform vec4 uShip,uShipB;uniform vec3 uSea,uShal;
+const SEA_FS=LIGHT+`in vec3 vP;in vec2 vQ;in float vH;out vec4 o;uniform sampler2D tA0,tA1,tA2,tB0,tB1,tB2,tWake,tOp;uniform mat4 uVPc;uniform vec3 uAmp;uniform float uChop,uLvl,uFoam,uBio;uniform vec4 uWakeA;uniform vec4 uShip,uShipB;uniform vec3 uSea,uShal;
 void main(){vec3 P=vP;vec3 E=uCam-P;float dist=length(E);vec3 V=E/dist;vec2 q=vQ;
  float sh=uLvl>5.?0.:texture(tShel,wuv(q)).r;float dep=uLvl-terr(P.xz);if(uLvl>5.)dep=min(dep,30.);
  /* wind patches: gusts roughen the water, slicks smooth it */
@@ -56,6 +56,11 @@ void main(){vec3 P=vP;vec3 E=uCam-P;float dist=length(E);vec3 V=E/dist;vec2 q=vQ
  /* dark hills mirrored in calm water */
  if(dist<5200.){float hit=0.;float t=18.;vec3 rr=normalize(vec3(R.x,max(R.y,.012),R.z));for(int i=0;i<9;i++){vec3 k=P+rr*t;float hh=textureLod(tHeight,wuv(k.xz),0.).r-uLvl;float e=hh-rr.y*t;hit=max(hit,smoothstep(-2.,14.,e));t*=1.85;}
   if(hit>0.){vec3 hc=(amb(vec3(0,1,0))*.9+uSunCol*max(uSun.y,.05)*.16)*vec3(.075,.085,.055)*2.2;rf=mix(rf,hc,hit*.72*smoothstep(5200.,2500.,dist)*(1.-sat(rg*2.2)*.5));}}
+ /* mirror whatever is on screen: planes, piers, boats, houses */
+ if(dist<520.){vec3 r0=P-uCam,rs=normalize(vec3(R.x,max(R.y,.015),R.z));float t=.35,pv=0.,jt=ign(gl_FragCoord.xy+mod(uFrame,64.)*5.588);bool hit=false;vec2 hu=vec2(0);
+  for(int i=0;i<17;i++){float st=t*(1.+jt*.30);vec4 c=uVPc*vec4(r0+rs*st,1.);if(c.w<1.)break;vec2 q2=c.xy/c.w*.5+.5;if(q2.x<0.||q2.x>1.||q2.y<0.||q2.y>1.)break;float dz=c.w-textureLod(tOp,q2,0.).a;
+   if(dz>0.&&dz<1.+st*.45){float a=pv,b=st;for(int k=0;k<4;k++){float m=(a+b)*.5;vec4 e=uVPc*vec4(r0+rs*m,1.);if(e.w>textureLod(tOp,e.xy/e.w*.5+.5,0.).a)b=m;else a=m;}vec4 e=uVPc*vec4(r0+rs*b,1.);hu=e.xy/e.w*.5+.5;hit=true;break;}pv=st;t=t*1.36+.22;}
+  if(hit){vec2 ed=smoothstep(vec2(0.),vec2(.05),hu)*smoothstep(vec2(1.),vec2(.95),hu);rf=mix(rf,textureLod(tOp,hu,0.).rgb,ed.x*ed.y*smoothstep(520.,300.,dist));}}
  /* sun glitter from the slope statistics */
  vec3 H=normalize(uSun+V);float hn=max(dot(H,N),.001);float tn=(1.-hn*hn)/(hn*hn);float D=exp(-tn/(s2*2.))/(PI*2.*s2*hn*hn*hn*hn);float fh=.02+.98*pow(1.-max(dot(uSun,H),0.),5.);
  float nl=max(dot(N,uSun),0.);vec3 sp=uSunCol*min(fh*D/(4.*max(nv,.09)),340.)*vis*step(0.,uSun.y);
@@ -90,14 +95,14 @@ void main(){vec3 P=vP;vec3 E=uCam-P;float dist=length(E);vec3 V=E/dist;vec2 q=vQ
  col=mix(col,fc,fo*.93);
  /* thin water at the very edge melts into wet sand */
  float ed=smoothstep(.0,.55,dep+vH*.3);vec3 ws=sand*.42*(uSunCol*max(uSun.y,0.)*vis/PI+amU);col=mix(ws*.8+rf*.12*F,col,mix(ed,1.,fo));
- o=vec4(max(col,0.),1);}`;
-const seaMatU={tA0:u(CAS[0].a.texture),tA1:u(CAS[1].a.texture),tA2:u(CAS[2].a.texture),tB0:u(CAS[0].b.texture),tB1:u(CAS[1].b.texture),tB2:u(CAS[2].b.texture),tWake:u(null),uWakeA:u(new V4(0,0,1/300,0)),
+ o=vec4(max(col,0.),.75);}`;
+const seaMatU={tA0:u(CAS[0].a.texture),tA1:u(CAS[1].a.texture),tA2:u(CAS[2].a.texture),tB0:u(CAS[0].b.texture),tB1:u(CAS[1].b.texture),tB2:u(CAS[2].b.texture),tWake:u(null),tOp:u(null),uVPc:u(new M4),uWakeA:u(new V4(0,0,1/300,0)),
  ...seaU,uLvl:u(0),uCen:u(new V2),uFoam:u(.75),uBio:u(0),uGlow:u(0),uShip:u(new V4(0,0,1,0)),uShipB:u(new V4(62,11,0,1)),uSea:u(new V3(.0022,.0085,.0135)),uShal:u(new V3(.10,.55,.50))};
 const seaMat=mat(SEA_VS,SEA_FS.replace('uniform vec3 uSea','uniform float uGlow;uniform vec3 uSea'),seaMatU);
 const sea=new THREE.Mesh(seaGeo,seaMat);sea.frustumCulled=false;sea.renderOrder=20;
 /* crater lake: same water, higher up and very calm */
 const LAKE={x:6250,z:-375,y:640,r:520};
-const lakeMat=mat(SEA_VS,SEA_FS.replace('uniform vec3 uSea','uniform float uGlow;uniform vec3 uSea'),{...seaMatU,uLvl:u(LAKE.y),uCen:u(new V2(LAKE.x,LAKE.z)),uBio:u(1),uAmp:u(new V3(.0,.16,.42)),uFoam:u(9),uSea:u(new V3(.0016,.0105,.0120)),uShal:u(new V3(.08,.62,.60))});
+const lakeMat=mat(SEA_VS,SEA_FS.replace('uniform vec3 uSea','uniform float uGlow;uniform vec3 uSea'),{...seaMatU,tOp:u(null),uVPc:u(new M4),uLvl:u(LAKE.y),uCen:u(new V2(LAKE.x,LAKE.z)),uBio:u(1),uAmp:u(new V3(.0,.16,.42)),uFoam:u(9),uSea:u(new V3(.0016,.0105,.0120)),uShal:u(new V3(.08,.62,.60))});
 const lakeGeo=(()=>{const g=new THREE.CircleGeometry(LAKE.r,96);g.rotateX(-Math.PI/2);return g})();
 const lake=new THREE.Mesh(lakeGeo,lakeMat);lake.position.set(0,0,0);lake.frustumCulled=false;lake.renderOrder=19;
 const waterLevel=(x,z)=>Math.hypot(x-LAKE.x,z-LAKE.z)<LAKE.r?LAKE.y:0;

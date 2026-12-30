@@ -1,6 +1,6 @@
 await step('Rolling out the clouds');
 /* ===================== CLOUDS + HAZE: ray-marched, lit, shadow-casting ===================== */
-{const n=64,rt=new THREE.WebGL3DRenderTarget(n,n,n,{type:THREE.UnsignedByteType,format:THREE.RGBAFormat,minFilter:LIN,magFilter:LIN,depthBuffer:false,wrapS:REP,wrapT:REP});
+{const n=96,rt=new THREE.WebGL3DRenderTarget(n,n,n,{type:THREE.UnsignedByteType,format:THREE.RGBAFormat,minFilter:LIN,magFilter:LIN,depthBuffer:false,wrapS:REP,wrapT:REP});
  rt.texture.wrapR=REP;
  const p=pass(`uniform float uZ;out vec4 o;
  vec3 hh(vec3 p,float n){p=mod(p,n);p=vec3(dot(p,vec3(127.1,311.7,74.7)),dot(p,vec3(269.5,183.3,246.1)),dot(p,vec3(113.5,271.9,124.6)));return fract(sin(p)*43758.5453);}
