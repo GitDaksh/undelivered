@@ -75,7 +75,7 @@ kbd{font:600 14px/1 var(--sans);display:inline-block;min-width:25px;text-align:c
 <div id="scene" class="layer hide"><div id="line" role="status"></div><div id="cont">Space or click to go on</div></div>
 <div id="letter" class="layer hide"><div id="sheet"></div></div>
 <div id="title" class="layer hide"><div><h1>Undelivered</h1><p class="sub">An old seaplane, a bag of letters, and twenty‑two years to make up for.</p><p class="by">Created by Daksh</p></div>
- <div class="foot"><form id="start" class="env"><div><label for="name">Your name</label><input id="name" maxlength="14" autocomplete="off" spellcheck="false" value="Wren"><div class="row" style="margin-top:22px"><button class="btn red" id="go">Open the boathouse</button><button class="btn ghost" type="button" id="cont0">Continue</button></div></div><div class="stamp" aria-hidden="true"></div></form>
+ <div class="foot"><div id="start" class="env"><div><label for="name">Your name</label><input id="name" maxlength="14" autocomplete="off" spellcheck="false" value="Wren"><div class="row" style="margin-top:22px"><button class="btn red" type="button" id="go">Open the boathouse</button><button class="btn ghost" type="button" id="cont0">Continue</button></div></div><div class="stamp" aria-hidden="true"></div></div>
  <div class="keys"><kbd>W</kbd><kbd>S</kbd> climb and dive, <kbd>A</kbd><kbd>D</kbd> turn<br><kbd>Shift</kbd> full power, <kbd>Space</kbd> slow down<br>Drag to look around. Best with sound on.</div></div></div>
 <div id="harbour" class="layer panel hide"></div><div id="map" class="layer panel hide"></div><div id="journal" class="layer panel hide"></div><div id="pause" class="layer panel hide"></div>
 <div id="black"></div><div id="card"><b></b><i></i></div>
@@ -1572,7 +1572,7 @@ let dragOn=false,lx=0,ly=0;canvas.addEventListener('pointerdown',e=>{canvas.focu
 addEventListener('pointermove',e=>{mouse.x=e.clientX/innerWidth*2-1;mouse.y=e.clientY/innerHeight*2-1;if(!dragOn&&mode!='photo')return;const dx=e.clientX-lx,dy=e.clientY-ly;lx=e.clientX;ly=e.clientY;if(mode=='photo'){if(e.buttons){PH.a-=dx*.006;PH.b=clamp(PH.b+dy*.005,-.5,1.45)}return}CAM.yaw-=dx*.0062;CAM.pit=clamp(CAM.pit+dy*.0046,-.62,1.05);CAM.idle=0});
 addEventListener('wheel',e=>{if(mode=='photo')PH.r=clamp(PH.r*Math.exp(e.deltaY*.0012),5,140);else if(mode=='fly'||mode=='race')CAM.dist=clamp(CAM.dist*Math.exp(e.deltaY*.0010),7.5,34)},{passive:true});
 $('scene').addEventListener('pointerdown',e=>{if(mode=='photo'){lx=e.clientX;ly=e.clientY;return}go1()});$('letter').addEventListener('click',go1);
-$('start').addEventListener('submit',e=>{e.preventDefault();if(!busy)startGame(true)});$('cont0').addEventListener('click',()=>{if(!busy)startGame(false)});document.querySelector('#start .stamp').innerHTML=stampSVG(0);
+$('go').addEventListener('click',()=>{if(!busy)startGame(true)});$('name').addEventListener('keydown',e=>{if(e.key=='Enter'&&!busy)startGame(true)});$('cont0').addEventListener('click',()=>{if(!busy)startGame(false)});document.querySelector('#start .stamp').innerHTML=stampSVG(0);
 $('task').addEventListener('click',()=>{clueT=9;canvas.focus()});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-x]');if(!b)return;const x=b.dataset.x,i=b.dataset.i;SFX.click();
  if(x=='close')closePanel();else if(x=='tab'){hTab=i;drawHarbour()}else if(x=='jtab')openJournal(i);else if(x=='job'){takeJob(+i);closePanel()}else if(x=='dropjob'){JOB=null;raft.visible=false;drawHarbour()}

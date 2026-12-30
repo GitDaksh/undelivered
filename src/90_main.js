@@ -144,7 +144,7 @@ let dragOn=false,lx=0,ly=0;canvas.addEventListener('pointerdown',e=>{canvas.focu
 addEventListener('pointermove',e=>{mouse.x=e.clientX/innerWidth*2-1;mouse.y=e.clientY/innerHeight*2-1;if(!dragOn&&mode!='photo')return;const dx=e.clientX-lx,dy=e.clientY-ly;lx=e.clientX;ly=e.clientY;if(mode=='photo'){if(e.buttons){PH.a-=dx*.006;PH.b=clamp(PH.b+dy*.005,-.5,1.45)}return}CAM.yaw-=dx*.0062;CAM.pit=clamp(CAM.pit+dy*.0046,-.62,1.05);CAM.idle=0});
 addEventListener('wheel',e=>{if(mode=='photo')PH.r=clamp(PH.r*Math.exp(e.deltaY*.0012),5,140);else if(mode=='fly'||mode=='race')CAM.dist=clamp(CAM.dist*Math.exp(e.deltaY*.0010),7.5,34)},{passive:true});
 $('scene').addEventListener('pointerdown',e=>{if(mode=='photo'){lx=e.clientX;ly=e.clientY;return}go1()});$('letter').addEventListener('click',go1);
-$('start').addEventListener('submit',e=>{e.preventDefault();if(!busy)startGame(true)});$('cont0').addEventListener('click',()=>{if(!busy)startGame(false)});document.querySelector('#start .stamp').innerHTML=stampSVG(0);
+$('go').addEventListener('click',()=>{if(!busy)startGame(true)});$('name').addEventListener('keydown',e=>{if(e.key=='Enter'&&!busy)startGame(true)});$('cont0').addEventListener('click',()=>{if(!busy)startGame(false)});document.querySelector('#start .stamp').innerHTML=stampSVG(0);
 $('task').addEventListener('click',()=>{clueT=9;canvas.focus()});
 document.addEventListener('click',e=>{const b=e.target.closest('[data-x]');if(!b)return;const x=b.dataset.x,i=b.dataset.i;SFX.click();
  if(x=='close')closePanel();else if(x=='tab'){hTab=i;drawHarbour()}else if(x=='jtab')openJournal(i);else if(x=='job'){takeJob(+i);closePanel()}else if(x=='dropjob'){JOB=null;raft.visible=false;drawHarbour()}
