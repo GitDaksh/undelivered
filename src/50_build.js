@@ -1,6 +1,6 @@
 /* ===================== BUILDER: solid things made of simple shapes, one shared material ===================== */
 /* pattern ids used by the material */
-const PT={plain:0,paint:1,fabric:2,wood:3,plaster:4,tile:5,stone:6,glass:7,glow:8,leather:9,metal:10,plank:11,rust:12,skin:13,lens:14,cloth:15,facade:16,glassf:17,ice:18,thatch:19,steel:20,strata:21};
+const PT={plain:0,paint:1,fabric:2,wood:3,plaster:4,tile:5,stone:6,glass:7,glow:8,leather:9,metal:10,plank:11,rust:12,skin:13,lens:14,cloth:15,facade:16,glassf:17,ice:18,thatch:19,steel:20,strata:21,silk:22};
 /* the layered desert rock, the same bands the cliffs have */
 const STRATA=`vec3 strataC(vec3 P,float k,float dist){float ly=P.y+dot(P.xz,vec2(.09,-.05))*.35+(texture(tNoise,P.xz/271.).r-.5)*11.+(texture(tNoise,P.xz/37.).r-.5)*1.3;float st=texture(tNoise,vec2(ly/61.,.31)).r*.6+texture(tNoise,vec2(ly/13.,.77)).b*.4;vec3 r=mix(vec3(.30,.115,.055),vec3(.62,.315,.165),sat(st*1.7-.35+k*.55));r=mix(r,mix(vec3(.72,.50,.33),vec3(.36,.125,.065),smoothstep(.40,.60,texture(tNoise,vec2(ly/190.,.57)).r)),.62);r=mix(r,vec3(.80,.63,.46),smoothstep(.58,.66,texture(tNoise,vec2(ly/34.,.13)).g)*.62);return r*(1.-.34*smoothstep(.56,.66,texture(tNoise,vec2(ly/7.5,.41)).b)*smoothstep(2600.,500.,dist));}
 `;
@@ -59,7 +59,7 @@ void main(){vec3 P=vP,E=uCam-P;float dist=length(E);vec3 V=E/dist,N=normalize(vN
  else if(p==12){vec4 a=tn(q,3.7),b=tn(q,.8);float r=smoothstep(.40,.66,a.r*.6+b.r*.4);A=mix(A,mix(vec3(.17,.065,.028),vec3(.30,.13,.05),b.r),r*.9);ro=mix(ro,.92,r);me*=1.-r;}
  else if(p==20){/* riveted plates: seams, a row of rivets beside them, rust runs and soot */bool sx=abs(vLN.x)>abs(vLN.z),fl=abs(vLN.y)>.6;vec2 g=fl?q.xz:vec2(sx?q.z:q.x,q.y),cs=vec2(2.05,6.4),c=g/cs+vec2(.5,.27);vec2 f=.5-abs(fract(c)-.5);float id=h21(floor(c)+3.);vec4 a=tn(q,13.),b=tn(q*vec3(1.,.16,1.),2.6);float px=dist*.0011;vec2 sd=f*cs;float sm=max(smoothstep(.05+px,.0,sd.x),smoothstep(.05+px,.0,sd.y))*min(1.,.10/max(px,.02));A*=.84+.13*id+.24*a.r;A*=1.-.40*sm;A=mix(A,vec3(.17,.062,.028),smoothstep(.60,.84,b.r*.62+a.g*.48)*.55);A=mix(A,A*vec3(.56,.56,.60),smoothstep(.48,.80,b.g)*.36);vec2 rv=vec2(sd.x-.17,(abs(fract(g.y/.36)-.5))*.36);float rr=smoothstep(.065,.035,length(rv))*smoothstep(95.,22.,dist);A*=1.+.30*rr;vec3 tg=fl||!sx?vec3(1,0,0):vec3(0,0,1);N=normalize(N+tg*(rv.x*6.)*rr+tg*sm*.10);ro=.60;me=0.;}
  else if(p==21){/* carved out of the canyon itself */vec4 a=tn(q,9.),b=tn(q,1.7);A=mix(strataC(P,a.r-.5,dist),A,.50)*(.70+.50*a.b)*(.82+.36*b.r);A*=mix(.50,1.,smoothstep(0.,3.4,P.y));N=normalize(N+(b.rgb-.5)*.34*nr+(a.rgb-.5)*.16);ro=.93;}
- else if(p==15){vec4 a=tn(q,.6);A*=.8+.35*a.r;ro=.95;}
+ else if(p==15||p==22){vec4 a=tn(q,p==22?2.3:.6);A*=.8+.35*a.r;ro=.95;}
  else if(p==16||p==17){bool sx=abs(vLN.x)>abs(vLN.z);float hu=sx?vL.z:vL.x,hv=vL.y;vec4 a=tn(q,9.);A*=.86+.24*a.r;
   if(abs(vLN.y)>.5){A*=.5+.3*a.b;ro=.95;}
   else{vec2 cs=p==17?vec2(1.8,3.7):vec2(3.3,3.55),g=vec2(hu,hv)/cs+vec2(.5,0.),id=floor(g),f=fract(g),fw=fwidth(g);float sd=floor(vS*97.)+(sx?31.:0.)+(vLN.x+vLN.z>0.?7.:0.),h=h21(id+sd);
@@ -70,8 +70,8 @@ void main(){vec3 P=vP,E=uCam-P;float dist=length(E);vec3 V=E/dist,N=normalize(vN
    if(hv<4.2)ex+=lc*uGlowK*.22*step(.35,fract(hu/7.))*smoothstep(.6,1.,hv)*smoothstep(4.,3.4,hv);}}
  else if(p==18){vec4 a=tn(q,38.),b=tn(q,7.);float st=fract(q.y*.09+a.r*1.4);A=mix(vec3(.80,.88,.93),vec3(.22,.55,.68),smoothstep(.45,.80,a.g*.7+(1.-abs(N.y))*.45)*.85);A=mix(A,vec3(.10,.36,.48),smoothstep(.09,.0,abs(st-.5))*.5);A=mix(A,vec3(.86,.90,.94),smoothstep(.35,.7,N.y));if(P.y<3.)A=mix(vec3(.12,.46,.55),A,smoothstep(.2,3.,P.y));N=normalize(N+(b.rgb-.5)*.35);ro=mix(.35,.85,smoothstep(.3,.7,N.y));}
  else if(p==19){vec4 a=tn(q*vec3(1.,.35,1.),.9);A*=.55+.75*a.r;A*=.8+.35*fract(q.y*2.1);ro=.97;}
- float vis=farVis(P);if(dist<1400.)vis*=nearVis(P,normalize(vN)*(gl_FrontFacing?1.:-1.),gl_FragCoord.xy);
- vec3 c=surf(P,N,V,A,ro,me,ao,vis)+ex;
+ float vis=farVis(P);{vec3 gn=normalize(vN)*(gl_FrontFacing?1.:-1.);if(dist<1400.&&vis>.01&&dot(gn,uSun)>-.25)vis*=nearVis(P,gn,gl_FragCoord.xy);}
+ vec3 c=surf(P,N,V,A,ro,me,ao,vis)+ex;if(p==22)c+=A*uSunCol*farVis(P)*max(-dot(N,uSun),0.)*.21;
  if(p==7&&em<.01){float f=.04+.96*pow(1.-sat(dot(N,V)),5.);c=pano(reflect(-V,N),0.)*f+uSunCol*vis*pow(max(dot(reflect(-V,N),uSun),0.),900.)*8.;o=vec4(c,mix(.20,.92,f));return;}
 #ifdef PLANE
  o=vec4(c,0.);

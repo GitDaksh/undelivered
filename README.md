@@ -21,7 +21,8 @@ Created by **Daksh**.
 - Things that happen while you fly: forest fires, people in the water, runaway boats, geese, rival pilots
 - Stunts that fill a boost, 257 balloon letters, daring gaps to fly through, four hoop races
 - Four aircraft, eighteen paint schemes and three upgrades
-- Progress saves in your browser
+- Several players on one computer, each with their own progress, saved as you fly and picked up from the exact spot you left
+- A save code that carries a player to another browser or another address
 
 ## Controls
 
@@ -30,7 +31,8 @@ Created by **Daksh**.
 | W / S | Climb and dive (tap W twice to loop) |
 | A / D | Turn (tap twice to roll) |
 | Shift | Full power |
-| Space | Slow down |
+| Space | Brake |
+| B | Stop at once. A parachute holds the plane in the air and lets it down gently. Let go to fly on |
 | E | Tie up, deliver, drop, take the picture |
 | F | Boost |
 | Q | Turn right round |

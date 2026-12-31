@@ -36,9 +36,14 @@ vec3 cloudShade(vec3 p,float c,float d,vec3 l,vec3 skyA,vec3 gndA){float h=sat((
  vec3 r=s+am;if(uFlash>.001){vec3 q=uFlashP-p;r+=vec3(.6,.72,1.)*uFlash*6./(1.+dot(q,q)*1.2e-6);}return r;}
 `;
 const uClType=u(1);
-const cshRT=RT(384,384,{x:{type:HF}});G.tCSh.value=cshRT.texture;
-const cshPass=pass(CLOUD+`out vec4 o;void main(){vec2 g=(gl_FragCoord.xy/384.-.5)/uCSA.z+uCSA.xy;vec3 l=vec3(uSun.x,max(uSun.y,.12),uSun.z);l/=l.y;float s=0.;float th=uCl.y-uCl.x;
- for(int i=0;i<10;i++){float y=uCl.x+th*(float(i)+.5)/10.;s+=cloudD(vec3(g.x,0,g.y)+l*y,false);}s*=th/10.*length(l)*uCl.w;o=vec4(mix(.10,1.,exp(-s*.55)),0,0,1);}`,{uClType});
+let cshA=RT(384,384),cshB=RT(384,384);G.tCSh.value=cshA.texture;
+const cshPass=pass(CLOUD+`uniform vec3 uNew;out vec4 o;void main(){vec2 g=(gl_FragCoord.xy/384.-.5)/uNew.z+uNew.xy;vec3 l=vec3(uSun.x,max(uSun.y,.12),uSun.z);l/=l.y;float s=0.;float th=uCl.y-uCl.x;
+ for(int i=0;i<10;i++){float y=uCl.x+th*(float(i)+.5)/10.;s+=cloudD(vec3(g.x,0,g.y)+l*y,false);}s*=th/10.*length(l)*uCl.w;o=vec4(mix(.10,1.,exp(-s*.55)),0,0,1);}`,{uClType,uNew:u(new V3(0,0,1/18000))});
+/* big pictures that change slowly are painted a strip at a time, on a second sheet that is swapped in when it is done */
+function paintStrip(P,rt,k,n){if(n==1){P.run(rt);return}const h=rt.height/n;rt.scissorTest=true;rt.scissor.set(0,k*h,rt.width,h);P.run(rt);rt.scissorTest=false;rt.scissor.set(0,0,rt.width,rt.height)}
+let cshK=0,panK=0;const STR=8;
+function cloudShadow(all){const N=cshPass.u.uNew.value;if(all||cshK==0)N.set(Math.round(cam.position.x/200)*200,Math.round(cam.position.z/200)*200,1/18000);if(all){cshPass.run(cshB);cshK=STR}else paintStrip(cshPass,cshB,cshK++,STR);if(cshK>=STR){cshK=0;[cshA,cshB]=[cshB,cshA];G.tCSh.value=cshA.texture;G.uCSA.value.copy(N)}}
+function paintPano(all){panB.texture.generateMipmaps=all||panK==STR-1;if(all){panoPass.run(panB);panK=STR}else paintStrip(panoPass,panB,panK++,STR);if(panK>=STR){panK=0;[panA,panB]=[panB,panA];G.tPano.value=panA.texture}}
 /* 360 degree picture of the sky, blurred copies light the world and fill reflections */
 const panoPass=pass(SKYCOL+CLOUD+`out vec4 o;void main(){vec2 q=gl_FragCoord.xy/vec2(512.,256.);float a=(q.x-.5)*TAU,t=q.y*PI;vec3 d=vec3(cos(a)*sin(t),cos(t),sin(a)*sin(t));
  vec3 r=vec3(d.x,abs(d.y),d.z);vec3 c=greyer(skyLut(normalize(vec3(r.x,max(r.y,.004),r.z)))+nightSky(r),.60);
@@ -65,9 +70,9 @@ void main(){vec2 q=gl_FragCoord.xy/uRes;float z=texture(tDepth,q).r;vec3 p=rel(q
  if(wc<=0.)dc=ts;
  /* haze */
  float H=1.;vec3 A=vec3(0),Ac=vec3(0);float Hc=1.;bool got=false;float te=min(ts,sky?46000.:ts);
- {const int M=16;float t0=0.;float ph=hg(cc,uHaze.z)*.72+hg(cc,.1)*.28;vec3 amb0=hzc*uHazeCol;
+ {const int M=12;float t0=0.;float ph=hg(cc,uHaze.z)*.72+hg(cc,.1)*.28;vec3 amb0=hzc*uHazeCol;
   for(int i=0;i<M;i++){float f1=(float(i)+1.)/float(M);float t1=te*pow(f1,2.1);float ds=t1-t0;float tt=t0+ds*jit;vec3 x=ro+rd*tt;
-   float dn=uHaze.x*exp(-max(x.y,0.)/uHaze.y)+4e-6;dn+=uRain*7e-5*exp(-max(x.y,0.)/1500.);float vis=mix(1.,farVis(x),smoothstep(26000.,9000.,tt));
+   float dn=uHaze.x*exp(-max(x.y,0.)/uHaze.y)+4e-6;dn+=uRain*7e-5*exp(-max(x.y,0.)/1500.);float vis=tt<26000.?mix(1.,farVis(x),smoothstep(26000.,9000.,tt)):1.;
    if(!got&&t1>=dc){float d2=max(dc-t0,0.);float e=exp(-dn*d2);Ac=A+H*(1.-e)*(amb0+uSunCol*ph*vis*uHaze.w);Hc=H*e;got=true;}
    float e=exp(-dn*ds);vec3 src=amb0*mix(1.,.55+.45*vis,uShaft)+uSunCol*ph*vis*uHaze.w;
    if(uFlash>.001)src+=vec3(.55,.65,.95)*uFlash*.10;

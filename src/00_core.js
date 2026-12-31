@@ -23,7 +23,7 @@ renderer.autoClear=false;renderer.outputColorSpace=THREE.LinearSRGBColorSpace;re
 renderer.info.autoReset=false;
 const gl=renderer.getContext();
 gl.getExtension('OES_texture_float_linear');gl.getExtension('EXT_color_buffer_float');
-const ANISO=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+const mxA=renderer.capabilities.getMaxAnisotropy(),ANISO=Math.min(4,mxA),ANISO2=Math.min(2,mxA);
 
 /* ---- uniforms every material shares ---- */
 const u=v=>({value:v});
@@ -44,6 +44,7 @@ uniform float uTime,uFrame,uNight,uFlash,uRain;uniform vec3 uCam,uSun,uSunCol,uS
 uniform sampler2D tHeight,tNrm,tCeil,tCSh,tPano,tNoise,tSky,tShel,tBio,tBio2,tWx,tShA,tShB;uniform sampler3D tC3;
 uniform vec4 uCl,uCl2,uHaze,uBeam;uniform mat4 uShA,uShB;uniform vec2 uShOn;
 vec2 wuv(vec2 p){return p/40960.+.5;}
+bool badf(float x){return (floatBitsToUint(x)&0x7f800000u)==0x7f800000u;}bool bad3(vec3 c){return badf(c.r)||badf(c.g)||badf(c.b);}
 float ign(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
 float h11(float n){return fract(sin(n*127.1)*43758.5453);}
 float h21(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
@@ -68,8 +69,9 @@ const LIGHT=`
 float farVis(vec3 p){vec2 c=textureLod(tCeil,wuv(p.xz),0.).rg;float s=smoothstep(-1.,1.,(p.y-c.r)/c.g);
  vec2 q=p.xz-uSun.xz/max(uSun.y,.12)*p.y;vec2 k=(q-uCSA.xy)*uCSA.z;float e=smoothstep(.5,.42,max(abs(k.x),abs(k.y)));
  float cs=mix(1.,textureLod(tCSh,k+.5,0.).r,e);cs=mix(cs,1.,smoothstep(uCl.x,uCl.y,p.y));return s*cs;}
-float shTap(sampler2D t,vec3 c,float r,vec2 px){float s=0.;float a=ign(px+uFrame*0.)*TAU;mat2 m=mat2(cos(a),sin(a),-sin(a),cos(a));
- for(int i=0;i<8;i++){float f=(float(i)+.5)/8.;float b=float(i)*2.399963;vec2 o=m*vec2(cos(b),sin(b))*sqrt(f)*r;s+=step(c.z,textureLod(t,c.xy+o,0.).r);}return s/8.;}
+/* a small spiral, turned a little every frame; the frames are averaged later */
+float shTap(sampler2D t,vec3 c,float r,vec2 px){float s=0.,a=ign(px+mod(uFrame,16.)*5.588238)*TAU;vec2 d=vec2(cos(a),sin(a))*r;
+ for(int i=0;i<5;i++){s+=step(c.z,textureLod(t,c.xy+d*sqrt((float(i)+.5)*.2),0.).r);d=vec2(-.7373688*d.x-.6754903*d.y,.6754903*d.x-.7373688*d.y);}return s*.2;}
 float nearVis(vec3 p,vec3 n,vec2 px){float v=1.;
  if(uShOn.x>.5){vec4 q=uShA*vec4(p+n*.035,1.);vec3 c=q.xyz*.5+.5;if(all(greaterThan(c,vec3(.01)))&&all(lessThan(c,vec3(.99))))v=shTap(tShA,c-vec3(0,0,.0011),.0018,px);}
  if(uShOn.y>.5){vec4 q=uShB*vec4(p+n*.45,1.);vec3 c=q.xyz*.5+.5;vec2 e=abs(c.xy-.5);float k=smoothstep(.5,.44,max(e.x,e.y));if(k>0.&&c.z<1.)v*=mix(1.,shTap(tShB,c-vec3(0,0,.0011),.0011,px),k);}
@@ -80,11 +82,11 @@ vec3 surf(vec3 P,vec3 N,vec3 V,vec3 alb,float ro,float me,float ao,float vis){
  vec3 L=uSun,H=normalize(L+V);float nl=max(dot(N,L),0.),nv=max(dot(N,V),.02),nh=max(dot(N,H),0.),lh=max(dot(L,H),0.);
  vec3 f0=mix(vec3(.04),alb,me);vec3 dif=alb*(1.-me);
  float a=max(ro*ro,.02),a2=a*a,d=nh*nh*(a2-1.)+1.;float D=a2/(PI*d*d);float k=a*.5;float Vis=.25/((nl*(1.-k)+k)*(nv*(1.-k)+k));
- vec3 F=f0+(1.-f0)*pow(1.-lh,5.);
+ vec3 F=f0+(1.-f0)*pow(max(1.-lh,0.),5.);
  vec3 c=(dif/PI+D*Vis*F)*uSunCol*nl*vis;
- vec3 Fr=f0+(max(vec3(1.-ro),f0)-f0)*pow(1.-nv,5.);vec3 R=reflect(-V,N);
- float so=sat(pow(nv+ao,exp2(-16.*ro-1.))-1.+ao);
- c+=dif*amb(N)*ao;c+=pano(R,ro*6.5)*(Fr*(1.-ro*.45))*so;
+ vec3 Fr=f0+(max(vec3(1.-ro),f0)-f0)*pow(max(1.-nv,0.),5.);vec3 R=reflect(-V,N);
+ float so=sat(pow(max(nv+ao,0.),exp2(-16.*ro-1.))-1.+ao);
+ vec3 am=amb(N);c+=dif*am*ao;/* rough things mirror nothing you could make out */c+=(ro>.8?am*.74:pano(R,ro*6.5))*(Fr*(1.-ro*.45))*so;
  /* bounce from the sunlit ground or sea */
  c+=dif*uSunCol*(max(uSun.y,0.)*.8+.06)*vec3(.100,.084,.060)*sat(.5-N.y*.5)*ao;
  if(uFlash>.001){vec3 l=normalize(uFlashP-P);c+=dif*vec3(.75,.85,1.)*uFlash*(max(dot(N,l),0.)*.8+.12);}
@@ -99,7 +101,7 @@ const pass=(fs,un={},o={})=>{const m=mat(FSV,fs,un,{depthTest:false,depthWrite:f
  return{m,u:m.uniforms,run(rt,layer=0){fsMesh.material=m;renderer.setRenderTarget(rt,layer);renderer.render(fsScene,fsCam)}}};
 const HF=THREE.HalfFloatType,LIN=THREE.LinearFilter,NEA=THREE.NearestFilter,REP=THREE.RepeatWrapping,CLA=THREE.ClampToEdgeWrapping,MIP=THREE.LinearMipmapLinearFilter;
 const RT=(w,h,o={})=>{const t=new THREE.WebGLRenderTarget(w,h,{type:HF,format:THREE.RGBAFormat,minFilter:o.mip?MIP:LIN,magFilter:LIN,generateMipmaps:!!o.mip,depthBuffer:false,wrapS:o.rep?REP:(o.wrapS||CLA),wrapT:o.rep?REP:CLA,...o.x});
- if(o.aniso)t.texture.anisotropy=ANISO;return t};
+ if(o.aniso)t.texture.anisotropy=o.aniso>1?ANISO2:ANISO;return t};
 
 /* tileable noise sheet: perlin fbm, cellular fbm, fine grain, ridges */
 const NOISE=`
@@ -111,7 +113,7 @@ float pf(vec2 p,float per,int o){float a=.5,s=0.;for(int i=0;i<o;i++){s+=a*pt(p,
 float wf(vec2 p,float per,int o){float a=.55,s=0.;for(int i=0;i<o;i++){s+=a*(1.-wt(p,per));p*=2.;per*=2.;a*=.5;}return s;}
 float rf(vec2 p,float per,int o){float a=.5,s=0.;for(int i=0;i<o;i++){float n=1.-abs(pt(p,per));s+=a*n*n;p*=2.;per*=2.;a*=.5;}return s;}
 `;
-const noiseRT=RT(512,512,{mip:1,rep:1,aniso:1,x:{type:THREE.UnsignedByteType}});
+const noiseRT=RT(512,512,{mip:1,rep:1,aniso:2,x:{type:THREE.UnsignedByteType}});
 pass(NOISE+`out vec4 o;void main(){vec2 p=gl_FragCoord.xy/512.;o=vec4(sat(pf(p*6.,6.,6)*.75+.5),sat(wf(p*9.,9.,3)*1.05),sat(pf(p*48.,48.,3)*.8+.5),sat(rf(p*7.+pt(p*5.,5.)*.0,7.,6)*.95));}`).run(noiseRT);
 G.tNoise.value=noiseRT.texture;
 /* detail sheets: xy = normal, z = height, w = colour variation */

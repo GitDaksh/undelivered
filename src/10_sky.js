@@ -7,8 +7,8 @@ void med(float h,out vec3 sR,out float sM,out vec3 e){float r=exp(-h/8.),m=exp(-
  sR=vec3(5.802,13.558,33.1)*1e-3*r;sM=3.996e-3*m*uMie;e=sR+sM*1.11+vec3(.650,1.881,.085)*1e-3*o;}
 vec3 trLut(float r,float mu){return texture(tTr,vec2(.5+.5*sign(mu)*sqrt(abs(mu)),sat((r-Rg)/(Rt-Rg)))).rgb;}
 `;
-const trRT=RT(256,64),msRT=RT(32,32),skyRT=RT(192,128),panoRT=RT(512,256,{mip:1,wrapS:REP});
-G.tSky.value=skyRT.texture;G.tPano.value=panoRT.texture;
+const trRT=RT(256,64),msRT=RT(32,32),skyRT=RT(192,128),panO={mip:1,wrapS:REP};let panA=RT(512,256,panO),panB=RT(512,256,panO);
+G.tSky.value=skyRT.texture;G.tPano.value=panA.texture;
 const uMie=u(1),uE0=u(new V3(11,11,11));
 pass(SKYLIB+`out vec4 o;void main(){vec2 q=gl_FragCoord.xy/vec2(256.,64.);float x=q.x*2.-1.,mu=sign(x)*x*x,r=Rg+.01+q.y*(Rt-Rg-.02);
  vec3 p=vec3(0,r,0),d=vec3(sqrt(1.-mu*mu),mu,0);float t=rsi(p,d,Rt).y;vec2 g=rsi(p,d,Rg);vec3 s=vec3(0);float dt=t/40.;

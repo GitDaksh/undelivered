@@ -10,16 +10,14 @@ const seaU={uAmp:u(new V3(1,1,1)),uChop:u(1.15)};
    const pk=TAU/(ci==0?150:1e9);const amp=Math.pow(k,-1.55)*(ci==0?Math.exp(-1.1*Math.pow(pk/k,2)):1)*(.6+.8*r());
    c.w.push({nx,nz,kx,kz,k,om:Math.sqrt(9.81*k),amp,ph:r()*TAU});s2+=amp*amp*k*k*.5}
   const target=[.0036,.0085,.0125][ci];const g=Math.sqrt(target/s2);c.w.forEach(w=>w.amp*=g);
-  c.a=RT(256,256,{rep:1,mip:1});c.b=RT(256,256,{rep:1,mip:1,aniso:1});
+  c.rt=RT(256,256,{rep:1,mip:1,x:{count:2}});c.rt.textures[1].anisotropy=ANISO;c.a={texture:c.rt.textures[0]};c.b={texture:c.rt.textures[1]};
   c.uw=c.w.map(w=>new V4(w.nx,w.nz,w.amp,0));
  })}
 const WAVE=`uniform vec4 uW[${NW}];uniform float uL;`;
-const waveA=pass(WAVE+`out vec4 o;void main(){vec2 p=gl_FragCoord.xy/256.;vec3 d=vec3(0);float jx=0.,jz=0.,jq=0.;
- for(int i=0;i<${NW};i++){vec4 w=uW[i];vec2 k=w.xy*TAU/uL;float K=length(k);float t=dot(w.xy,p)*TAU+w.w;float c=cos(t),s=sin(t);d.y+=w.z*c;d.xz-=k/K*w.z*s;vec2 q=k*k/K*w.z*c;jx+=q.x;jz+=q.y;jq+=k.x*k.y/K*w.z*c;}
- o=vec4(d,(1.-1.3*jx)*(1.-1.3*jz)-1.69*jq*jq);}`,{uW:u([]),uL:u(1)});
-const waveB=pass(WAVE+`out vec4 o;void main(){vec2 p=gl_FragCoord.xy/256.;vec2 g=vec2(0);for(int i=0;i<${NW};i++){vec4 w=uW[i];vec2 k=w.xy*TAU/uL;g-=k*w.z*sin(dot(w.xy,p)*TAU+w.w);}
- o=vec4(g,dot(g,g),1);}`,{uW:u([]),uL:u(1)});
-function updateWaves(t){for(const c of CAS){c.w.forEach((w,i)=>{c.uw[i].w=(w.ph-w.om*t)%TAU});for(const[p,rt]of[[waveA,c.a],[waveB,c.b]]){p.u.uW.value=c.uw;p.u.uL.value=c.L;p.run(rt)}}}
+const wavePass=pass(WAVE+`layout(location=0)out vec4 o;layout(location=1)out vec4 o1;void main(){vec2 p=gl_FragCoord.xy/256.;vec3 d=vec3(0);vec2 g=vec2(0);float jx=0.,jz=0.,jq=0.;
+ for(int i=0;i<${NW};i++){vec4 w=uW[i];vec2 k=w.xy*TAU/uL;float K=1./length(k),t=dot(w.xy,p)*TAU+w.w,c=cos(t),s=sin(t);d.y+=w.z*c;d.xz-=k*K*w.z*s;vec2 q=k*k*K*w.z*c;jx+=q.x;jz+=q.y;jq+=k.x*k.y*K*w.z*c;g-=k*w.z*s;}
+ o=vec4(d,(1.-1.3*jx)*(1.-1.3*jz)-1.69*jq*jq);o1=vec4(g,dot(g,g),1);}`,{uW:u([]),uL:u(1)});
+function updateWaves(t){for(const c of CAS){c.w.forEach((w,i)=>{c.uw[i].w=(w.ph-w.om*t)%TAU});wavePass.u.uW.value=c.uw;wavePass.u.uL.value=c.L;wavePass.run(c.rt)}}
 /* the same waves on the CPU so floats and boats ride them */
 let shelter=null;
 const shelAt=(x,z)=>{if(!shelter)return 1;const n=512,fx=(x/WORLD+.5)*n-.5,fz=(z/WORLD+.5)*n-.5,i=Math.floor(fx),j=Math.floor(fz),a=fx-i,b=fz-j;const g=(p,q)=>p<0||q<0||p>=n||q>=n?1:shelter[q*n+p];
@@ -41,7 +39,7 @@ void main(){vec3 P=vP;vec3 E=uCam-P;float dist=length(E);vec3 V=E/dist;vec2 q=vQ
  vec2 wd=vec2(.825,.565);vec2 wq=vec2(dot(q,wd),dot(q,vec2(-wd.y,wd.x)));float g1=texture(tNoise,wq/vec2(5200.,1700.)+uTime*.0011).r,g2=texture(tNoise,wq/vec2(1500.,370.)+vec2(uTime*.004,0.)).r;
  float gust=sat(.5+(g1-.5)*1.5+(g2-.5)*1.0);float am1=mix(.62,1.22,gust)*mix(.45,1.,sh),am2=mix(.42,1.30,gust)*mix(.7,1.,sh);
  mat2 R1=mat2(.809,.588,-.588,.809),R2=mat2(.934,-.358,.358,.934);
- vec4 b0=texture(tB0,q/${f1(CAS[0].L)}),b1=texture(tB1,q/${f1(CAS[1].L)}),b1b=texture(tB1,R2*q/${f1(CAS[1].L*1.73)}+.41),b2=texture(tB2,q/${f1(CAS[2].L)}),b2b=texture(tB2,R1*q/${f1(CAS[2].L*1.61)}+.2),b3=texture(tB2,q.yx/${f1(CAS[2].L*.23)}+.37);
+ vec4 b0=texture(tB0,q/${f1(CAS[0].L)}),b1=texture(tB1,q/${f1(CAS[1].L)}),b1b=vec4(0.,0.,.0085,1.),b2=vec4(0.,0.,.0125,1.),b2b=b2,b3=b2;if(dist<3000.)b1b=texture(tB1,R2*q/${f1(CAS[1].L*1.73)}+.41);if(dist<900.){b2=texture(tB2,q/${f1(CAS[2].L)});b2b=texture(tB2,R1*q/${f1(CAS[2].L*1.61)}+.2);if(dist<230.)b3=texture(tB2,q.yx/${f1(CAS[2].L*.23)}+.37);}
  b1b.xy=transpose(R2)*b1b.xy;b2b.xy=transpose(R1)*b2b.xy;
  /* fine waves fade into roughness with distance, so the sheets never show their tiling */
  float a0=uAmp.x*mix(.06,1.,sh),a1=uAmp.y*am1,a2=uAmp.z*am2;float k0=smoothstep(16000.,5000.,dist),k1=smoothstep(3000.,700.,dist),k2=smoothstep(900.,110.,dist),k3=smoothstep(230.,30.,dist);
@@ -49,12 +47,12 @@ void main(){vec3 P=vP;vec3 E=uCam-P;float dist=length(E);vec3 V=E/dist;vec2 q=vQ
  float v0=max(0.,b0.z-dot(b0.xy,b0.xy)*k0*k0)*a0*a0,v1=max(0.,(b1.z+b1b.z)*.52-dot(b1.xy+b1b.xy,b1.xy+b1b.xy)*.52*k1*k1)*a1*a1,v2=max(0.,(b2.z+b2b.z)*.49-dot(b2.xy+b2b.xy,b2.xy+b2b.xy)*.49*k2*k2)*a2*a2,v3=max(0.,b3.z*(1.-k3*k3))*a2*a2*.38;
  float s2=v0+v1+v2+v3+.0010+.0030*gust*uAmp.z*smoothstep(30.,300.,dist);
  vec3 N=normalize(vec3(-g.x,1.,-g.y));float nv=dot(N,V);if(nv<.02){N=normalize(N+V*(.02-nv));nv=.02;}
- float vis=farVis(P+vec3(0,1.,0));if(uShOn.x>.5||uShOn.y>.5)vis*=nearVis(P,vec3(0,1,0),gl_FragCoord.xy);
+ float vis=farVis(P+vec3(0,1.,0));if(vis>.01&&dist<420.&&(uShOn.x>.5||uShOn.y>.5))vis*=nearVis(P,vec3(0,1,0),gl_FragCoord.xy);
  /* reflection */
- float rg=sqrt(s2);float F=.02+.98*pow(1.-nv,5.*exp(-2.69*rg))/(1.+22.7*pow(rg,1.5));
+ float rg=sqrt(s2);nv=min(nv,1.);float F=.02+.98*pow(1.-nv,5.*exp(-2.69*rg))/(1.+22.7*pow(rg,1.5));
  vec3 R=reflect(-V,N);R.y=abs(R.y)+rg*.12;R=normalize(R);vec3 rf=pano(R,clamp(log2(1.+rg*26.),0.,6.));
  /* dark hills mirrored in calm water */
- if(dist<5200.){float hit=0.;float t=18.;vec3 rr=normalize(vec3(R.x,max(R.y,.012),R.z));for(int i=0;i<9;i++){vec3 k=P+rr*t;float hh=textureLod(tHeight,wuv(k.xz),0.).r-uLvl;float e=hh-rr.y*t;hit=max(hit,smoothstep(-2.,14.,e));t*=1.85;}
+ if(dist<5200.&&sh<.985){float hit=0.;float t=18.;vec3 rr=normalize(vec3(R.x,max(R.y,.012),R.z));for(int i=0;i<9;i++){vec3 k=P+rr*t;float hh=textureLod(tHeight,wuv(k.xz),0.).r-uLvl;float e=hh-rr.y*t;hit=max(hit,smoothstep(-2.,14.,e));t*=1.85;}
   if(hit>0.){vec3 hc=(amb(vec3(0,1,0))*.9+uSunCol*max(uSun.y,.05)*.16)*vec3(.075,.085,.055)*2.2;rf=mix(rf,hc,hit*.72*smoothstep(5200.,2500.,dist)*(1.-sat(rg*2.2)*.5));}}
  /* mirror whatever is on screen: planes, piers, boats, houses */
  if(dist<520.){vec3 r0=P-uCam,rs=normalize(vec3(R.x,max(R.y,.015),R.z));float t=.35,pv=0.,jt=ign(gl_FragCoord.xy+mod(uFrame,64.)*5.588);bool hit=false;vec2 hu=vec2(0);float hs=0.;
@@ -62,24 +60,25 @@ void main(){vec3 P=vP;vec3 E=uCam-P;float dist=length(E);vec3 V=E/dist;vec2 q=vQ
    if(dz>0.&&dz<.8+st*.26){hs=st;float a=pv,b=st;for(int k=0;k<4;k++){float m=(a+b)*.5;vec4 e=uVPc*vec4(r0+rs*m,1.);if(e.w>textureLod(tOp,e.xy/e.w*.5+.5,0.).a)b=m;else a=m;}vec4 e=uVPc*vec4(r0+rs*b,1.);hu=e.xy/e.w*.5+.5;hit=true;break;}pv=st;t=t*1.36+.22;}
   if(hit){vec2 ed=smoothstep(vec2(0.),vec2(.05),hu)*smoothstep(vec2(1.),vec2(.95),hu);rf=mix(rf,textureLod(tOp,hu,0.).rgb,ed.x*ed.y*smoothstep(520.,300.,dist)*exp(-hs*.0075));}}
  /* sun glitter from the slope statistics */
- vec3 H=normalize(uSun+V);float hn=max(dot(H,N),.001);float tn=(1.-hn*hn)/(hn*hn);float D=exp(-tn/(s2*2.))/(PI*2.*s2*hn*hn*hn*hn);float fh=.02+.98*pow(1.-max(dot(uSun,H),0.),5.);
+ vec3 H=normalize(uSun+V);float hn=max(dot(H,N),.001);float tn=(1.-hn*hn)/(hn*hn);float D=exp(-tn/(s2*2.))/(PI*2.*s2*hn*hn*hn*hn);float fh=.02+.98*pow(1.-clamp(dot(uSun,H),0.,1.),5.);
  float nl=max(dot(N,uSun),0.);vec3 sp=uSunCol*min(fh*D/(4.*max(nv,.09)),340.)*vis*step(0.,uSun.y);
  /* light coming back out of the water */
  vec3 amU=amb(vec3(0,1,0));float mu=max(uSun.y,.05);vec3 Ed=uSunCol*mu*vis*.92+amU*PI*.8;
  vec3 body=uSea*Ed;float cr=sat(vH*.5+.35);float back=pow(max(dot(-V,normalize(uSun+N*.35)),0.),3.);
  body+=uShal*(uSunCol*vis*(back*.22*cr*uAmp.x+.012*pow(1.-nv,2.)*cr))*.5;
  float d=max(dep,0.)*.92+vH*.25;d=max(d,0.);vec3 ab=vec3(.40,.062,.048)+uMurk.w*vec3(.30,.20,.17);float mv=1./max(nv*.65+.35,.4),ms=1./max(mu*.6+.4,.4);
- float bed=texture(tNoise,P.xz/173.).r,bed2=texture(tNoise,P.xz/39.).a;vec3 sand=mix(vec3(.60,.53,.39),vec3(.42,.39,.29),bed);sand=mix(sand,vec3(.055,.075,.05),smoothstep(.53,.66,bed+bed2*.16-.05)*smoothstep(.8,4.,d));
+ float bed=.5,bed2=.5;if(d<60.){bed=texture(tNoise,P.xz/173.).r;bed2=texture(tNoise,P.xz/39.).a;}vec3 sand=mix(vec3(.60,.53,.39),vec3(.42,.39,.29),bed);sand=mix(sand,vec3(.055,.075,.05),smoothstep(.53,.66,bed+bed2*.16-.05)*smoothstep(.8,4.,d));
  if(uBio>.5)sand*=.35;sand=mix(sand,vec3(.17,.17,.16),uMurk.w*.8);
  float ca=1.;if(dist<700.&&d<14.){float c1=texture(tNoise,P.xz/9.+uTime*.021).g,c2=texture(tNoise,P.xz/7.-uTime*.017).g;ca=mix(1.,.55+3.4*pow(min(c1,c2)*1.25,4.),smoothstep(700.,250.,dist)*smoothstep(0.,1.5,d)*smoothstep(14.,4.,d)*vis);}
  vec3 T=exp(-ab*d*(mv+ms));vec3 floorL=sand*Ed*ca/PI*.62*T;vec3 col=floorL+body*(1.-T.g*T.b)+uShal*Ed*.020*(1.-exp(-d*.5))*T.g*(1.-uMurk.w)+uMurk.rgb*Ed*uMurk.w*(1.-T.g);
  /* foam: breaking crests, shoreline, wakes */
+ float sdv=99.;
  float J=texture(tA0,q/${f1(CAS[0].L)}).w,J1=texture(tA1,q/${f1(CAS[1].L)}).w;float crest=1.-(1.-(1.-J)*uAmp.x*mix(.06,1.,sh))*(1.-(1.-J1)*a1);
- float ft=texture(tNoise,q/23.+g*.6).g,ft2=texture(tNoise,q/6.1-g*.4).g,ft3=texture(tNoise,wq/vec2(260.,60.)).r;float lace=ft*.6+ft2*.55;
+ float far=smoothstep(500.,2600.,dist),ft=.5,ft2=.5,ft3=texture(tNoise,wq/vec2(260.,60.)).r;if(far<1.||dep<9.){ft=texture(tNoise,q/23.+g*.6).g;ft2=texture(tNoise,q/6.1-g*.4).g;}float lace=ft*.6+ft2*.55;
  float fo=smoothstep(uFoam,uFoam+.42,crest+(ft3-.5)*.7+(gust-.5)*.5)*smoothstep(.50,.78,lace);
- float far=smoothstep(500.,2600.,dist);fo=mix(fo,smoothstep(uFoam-.1,uFoam+.55,crest+(ft3-.5)*.7+(gust-.5)*.5)*.30,far);
- float sw=.5+.5*sin(uTime*.55+texture(tNoise,P.xz/310.).r*14.);float gs=1.;if(dep<9.){vec2 w0=wuv(P.xz);float e1=1./4096.;gs=length(vec2(textureLod(tHeight,w0+vec2(e1,0),0.).r-textureLod(tHeight,w0-vec2(e1,0),0.).r,textureLod(tHeight,w0+vec2(0,e1),0.).r-textureLod(tHeight,w0-vec2(0,e1),0.).r))/20.;}float sd=dep+vH*.6;float ds=sd/max(gs,.012);sd=max(sd,ds*.085);float sf=smoothstep(1.9+sw*1.2,.1,sd)*smoothstep(.36,.66,lace+.34*smoothstep(1.4,0.,sd));sf=max(sf,smoothstep(.34,.0,abs(sd-1.2-sw*2.3))*.55*smoothstep(.4,.7,lace));if(uLvl>5.)sf*=.25;
- fo=max(fo,sf*mix(.5,1.,sh)*smoothstep(-1.5,0.,sd+1.2));
+ fo=mix(fo,smoothstep(uFoam-.1,uFoam+.55,crest+(ft3-.5)*.7+(gust-.5)*.5)*.30,far);
+ if(dep<16.){float sw=.5+.5*sin(uTime*.55+texture(tNoise,P.xz/310.).r*14.);float gs=1.;{vec2 w0=wuv(P.xz);float e1=1./4096.;gs=length(vec2(textureLod(tHeight,w0+vec2(e1,0),0.).r-textureLod(tHeight,w0-vec2(e1,0),0.).r,textureLod(tHeight,w0+vec2(0,e1),0.).r-textureLod(tHeight,w0-vec2(0,e1),0.).r))/20.;}float sd=dep+vH*.6;float ds=sd/max(gs,.012);sd=max(sd,ds*.085);float sf=smoothstep(1.9+sw*1.2,.1,sd)*smoothstep(.36,.66,lace+.34*smoothstep(1.4,0.,sd));sf=max(sf,smoothstep(.34,.0,abs(sd-1.2-sw*2.3))*.55*smoothstep(.4,.7,lace));if(uLvl>5.)sf*=.25;
+ fo=max(fo,sf*mix(.5,1.,sh)*smoothstep(-1.5,0.,sd+1.2));sdv=sd;}
  vec2 wk=(P.xz-uWakeA.xy)*uWakeA.z;if(max(abs(wk.x),abs(wk.y))<.49){float w=texture(tWake,wk+.5).r;fo=max(fo,smoothstep(.02,.75,w*(.45+.9*lace))*min(1.,w*2.4));}
  /* ship: bow wave and turbulent trail, computed directly */
  if(uShipB.z>.5){vec2 r=P.xz-uShip.xy;vec2 f=uShip.zw;float al=-dot(r,f),la=dot(r,vec2(-f.y,f.x));float L=uShipB.x,Wd=uShipB.y;if(al>-L*.6&&al<1500.){
@@ -91,7 +90,7 @@ void main(){vec3 P=vP;vec3 E=uCam-P;float dist=length(E);vec3 V=E/dist;vec2 q=vQ
  col=mix(col,rf,F)+sp*(1.-fo*.9);
  if(uFlash>.001)col+=vec3(.6,.7,1.)*uFlash*(F*1.1+.02);
  if(uBeam.w>.001){vec3 bd=P-uBeamP;float bl=length(bd.xz);float al=dot(bd.xz/bl,uBeam.xz);col+=vec3(1.,.84,.55)*uBeam.w*smoothstep(.9975,.99995,abs(al))*exp(-bl/2600.)*(.10+fo*1.2+F*.8);}
- if(uGlow>.001){float w=0.;vec2 k=(P.xz-uWakeA.xy)*uWakeA.z;if(max(abs(k.x),abs(k.y))<.49)w=texture(tWake,k+.5).r;col+=vec3(.02,.55,.75)*uGlow*(w*w*.9*(.4+lace)+smoothstep(.60,.86,lace)*smoothstep(3.6,.4,sd)*.16+fo*.24);}
+ if(uGlow>.001){float w=0.;vec2 k=(P.xz-uWakeA.xy)*uWakeA.z;if(max(abs(k.x),abs(k.y))<.49)w=texture(tWake,k+.5).r;col+=vec3(.02,.55,.75)*uGlow*(w*w*.9*(.4+lace)+smoothstep(.60,.86,lace)*smoothstep(3.6,.4,sdv)*.16+fo*.24);}
  col=mix(col,fc,fo*.93);
  /* thin water at the very edge melts into wet sand */
  float ed=smoothstep(.0,.55,dep+vH*.3);vec3 ws=sand*.42*(uSunCol*max(uSun.y,0.)*vis/PI+amU);col=mix(ws*.8+rf*.12*F,col,mix(ed,1.,fo));
