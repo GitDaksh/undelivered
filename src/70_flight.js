@@ -30,7 +30,8 @@ function physics(dt){const S=F.S,i=F.inp,t=G.uTime.value,up=F.up;readInput(dt);
   const V=F.V,pl=smooth(8,20,V);let drag=.10*V+.012*V*V*(1-pl)+.0011*V*V*pl+(i.s?9+V*.35:0);if(V<9&&!i.b)drag+=V*.16;F.V=Math.max(0,V+(T*1.12-drag)*dt);if(i.h){F.V*=Math.exp(-dt*7.5);if(F.V<.25)F.V=0}if(!i.b&&!i.s&&F.V<1.2)F.V=damp(F.V,.0,.5,dt);
   const st=V<14?lerp(.35,.66,smooth(.2,7,V)):lerp(.66,.22,smooth(14,34,V));F.dps=damp(F.dps,-i.x*st*(V<.4&&!i.b?.25:1),3.2,dt);F.psi+=F.dps*dt;floatOn(dt);F.air=0;
   F.p.x+=-Math.sin(F.psi)*F.V*dt;F.p.z+=-Math.cos(F.psi)*F.V*dt;
-  const lo=S.stall*(1-up.w*.10)*1.10;if(F.V>lo&&!i.s&&!i.h&&(i.y>.15||F.V>lo*1.22)){F.water=false;F.air=0;F.vy=1.6;F.p.y+=.25;F.th=.07;F.v.set(-Math.sin(F.psi)*F.V,1.6,-Math.cos(F.psi)*F.V);onLift()}
+  /* close to the pier, Shift alone is for taxiing: it keeps to harbour speed, and only pulling up as well takes off */const tx=GD.taxi&&i.y<.15;if(tx){const cap=clamp(9+GD.dD*.040,11,30);if(F.V>cap)F.V=Math.max(cap,F.V-(4+(F.V-cap)*1.6)*dt)}
+  const lo=S.stall*(1-up.w*.10)*1.10;if(F.V>lo&&!i.s&&!i.h&&(i.y>.15||(F.V>lo*1.22&&!tx))){F.water=false;F.air=0;F.vy=1.6;F.p.y+=.25;F.th=.07;F.v.set(-Math.sin(F.psi)*F.V,1.6,-Math.cos(F.psi)*F.V);onLift()}
   F.dec=damp(F.dec,Math.max(0,V00-F.V)/dt,14,dt);
   /* running aground */const gx=F.p.x-Math.sin(F.psi)*3.4,gz=F.p.z-Math.cos(F.psi)*3.4,g=landH(gx,gz);if(g>F.wl-.3){if(F.V>19)return doCrash('the shore');F.V*=Math.exp(-dt*5);F.p.x+=Math.sin(F.psi)*dt*2.2;F.p.z+=Math.cos(F.psi)*dt*2.2;F.bump=.3}
   const c=hitTest(_v.set(F.p.x,F.wl+1.5,F.p.z));if(c){if(F.V>18)return doCrash(c.n);let X=c.x,Z=c.z;if(c.seg){const[a,b,d,e]=c.seg,dx=d-a,dz=e-b,t=clamp(((F.p.x-a)*dx+(F.p.z-b)*dz)/(dx*dx+dz*dz));X=a+dx*t;Z=b+dz*t}const a=Math.atan2(F.p.x-X,F.p.z-Z);F.p.x+=Math.sin(a)*dt*5;F.p.z+=Math.cos(a)*dt*5;F.V*=Math.exp(-dt*3);if(F.V>3&&F.bump<.05)SFX.thud&&SFX.thud(.3)}
