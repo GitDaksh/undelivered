@@ -128,6 +128,7 @@ void main(){vec3 P=vP;vec3 E=uCam-P;float dist=length(E);vec3 V=E/dist;
  float vis=farVis(P+vec3(0,.6,0));if(dist<2000.&&vis>.01&&dot(N,uSun)>0.)vis*=nearVis(P,N,gl_FragCoord.xy);
  vec3 c=surf(P,N,V,A,ro,0.,ao*mix(1.,.72,fm),vis);
 
+ /* light thrown down into the streets by the walls around them */if(ct>.01)c+=A*uSunCol*(max(uSun.y,0.)*.05+.004)*ct*vec3(1.,.93,.84)*(1.-uNight);
  c+=em*(.25+.75*(1.-sm));o=vec4(c,1);}`;
 const landU={tRock:u(tRock),tGround:u(tGround),tTurf:u(tTurf),tFor:u(null),uSnow:u(1050),uTown:u(Array.from({length:7},()=>new V4(0,0,1,0))),uCity:u(new V4(0,0,0,0)),uVol:u([new V4(0,0,1,0),new V4(0,0,1,0),new V4(0,0,1,0)]),uLit:u(0),uPix:u(.0012)};
 const landMat=mat(LAND_VS,LAND_FS,landU);const land=new THREE.Mesh(patchGeo,landMat);land.frustumCulled=false;land.renderOrder=10;
