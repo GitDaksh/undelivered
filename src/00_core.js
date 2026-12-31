@@ -73,7 +73,7 @@ float farVis(vec3 p){vec2 c=textureLod(tCeil,wuv(p.xz),0.).rg;float s=smoothstep
 float shTap(sampler2D t,vec3 c,float r,vec2 px){float s=0.,a=ign(px+mod(uFrame,16.)*5.588238)*TAU;vec2 d=vec2(cos(a),sin(a))*r;
  for(int i=0;i<5;i++){s+=step(c.z,textureLod(t,c.xy+d*sqrt((float(i)+.5)*.2),0.).r);d=vec2(-.7373688*d.x-.6754903*d.y,.6754903*d.x-.7373688*d.y);}return s*.2;}
 float nearVis(vec3 p,vec3 n,vec2 px){float v=1.;
- if(uShOn.x>.5){vec4 q=uShA*vec4(p+n*.035,1.);vec3 c=q.xyz*.5+.5;if(all(greaterThan(c,vec3(.01)))&&all(lessThan(c,vec3(.99))))v=shTap(tShA,c-vec3(0,0,.0011),.0018,px);}
+ /* the plane: sharp on itself, softer and paler the further its shadow falls */if(uShOn.x>0.){vec4 q=uShA*vec4(p+n*.035,1.);vec3 c=q.xyz*.5+.5;vec2 e=abs(c.xy-.5);if(c.z>.01&&max(e.x,e.y)<.49){float D=max(c.z-.49,0.)*59.;v=mix(1.,shTap(tShA,vec3(c.xy,min(c.z-.0011,.9995)),min(.034+max(D-8.,0.)*.0047,1.5)*uShOn.x,px),min(1.,170./max(D,1.)));}}
  float k=0.;if(uShOn.y>.5){vec4 q=uShB*vec4(p+n*.45,1.);vec3 c=q.xyz*.5+.5;vec2 e=abs(c.xy-.5);k=c.z<1.?smoothstep(.5,.44,max(e.x,e.y)):0.;if(k>0.)v*=mix(1.,shTap(tShB,c-vec3(0,0,.0011),.0011,px),k);}
  /* further out: woods, streets and towers over the next kilometre */if(k<1.&&uShOn.z>.5){vec4 q=uShC*vec4(p+n*1.4+uSun*.8,1.);vec3 c=q.xyz*.5+.5;vec2 e=abs(c.xy-.5);float f=c.z<1.?smoothstep(.5,.43,max(e.x,e.y))*(1.-k):0.;if(f>0.)v*=mix(1.,shTap(tShC,c-vec3(0,0,.0005),.0008,px),f);}
  return v;}

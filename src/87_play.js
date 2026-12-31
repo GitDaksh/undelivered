@@ -41,6 +41,7 @@ MOD.geese=(()=>{const b=new Builder(),W=o3([.44,.38,.30]),K=o3([.05,.05,.05]);b.
 MOD.bottle=(()=>{const b=new Builder();b.at(0,.3,0,1.1).lathe([[.28,-.6],[.3,.2],[.1,.55],[.1,.9]],o3([.10,.32,.20],PT.glass,.1),10).pop();b.lathe([[1.3,-.1],[1.35,.12],[1.0,.2]],o3([.8,.42,.06],PT.plain),14);return free(b)})();
 MOD.man=(()=>{const b=new Builder();b.box(3.4,.3,2.6,o3(C.wood,PT.plank),0,.25,0);person(b,-.6,.4,0,.4,{coat:[.55,.20,.05],hat:0,hair:[.1,.07,.05],wave:1});person(b,.7,.4,.2,-.5,{coat:[.15,.25,.35],hat:0,hair:[.4,.3,.2],h:.85,wave:1});return free(b)})();
 MOD.crates=Array.from({length:6},(_,i)=>{const b=new Builder();b.box(1.8,1.5,1.8,o3([.44,.30,.15],PT.plank),0,.3,0);b.box(1.9,.16,1.9,o3([.62,.12,.06],PT.cloth),0,.4,0);return free(b)});
+for(const k of['speed','launch','rival'])MOD[k].userData.fast=1;
 function msEnd(){GD.thread=0;if(!MS)return;for(const k in MOD)if(Array.isArray(MOD[k]))MOD[k].forEach(o=>o.visible=false);else{MOD[k].visible=false}const s=stepOf();s&&s.off&&s.off(MS);if(MS.m.look){pin=MS.pin0??null;ease(6)}MS=null;$('clock').textContent='';GD.track=JOB?'job':'story'}
 function msStart(m,ev){if(MS)msEnd();MS={m,i:-1,t:0,T:0,d:{tank:0},ev};if(m.look){MS.pin0=pin;pin=m.look;ease(5)}GD.track='ms';EVP=null;show('evt',false);SFX.stamp();msNext()}
 function msNext(){if(!MS)return;const q=stepOf();q&&q.off&&q.off(MS);MS.i++;MS.t=0;MS.hold=0;MS.asked=0;const s=stepOf();if(!s){msDone();return}for(const l of s.say||[])say(...l);s.on&&s.on(MS);if(s.k=='do')msNext();else if(s.k=='cine')runCine(s)}

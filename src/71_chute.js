@@ -16,7 +16,7 @@ function hang(dt){const i=F.inp,t=G.uTime.value,k=Math.exp(-dt*12*F.ch),u=under(
  F.v.y=damp(F.v.y,-dn,F.ch>.9?3.4:1.6,dt);F.p.addScaledVector(F.v,dt);F.vy=F.v.y;F.sink=0;F.edge=0}
 const CHU=(()=>{const b=new Builder(),N=20,M=10,K=4,R=5.4,H=3.7,L=9.6,Q=[[.60,.050,.032],[.80,.78,.72],[.050,.14,.35],[.80,.78,.72]];const at=(i,k,j)=>{const u=.055+.945*j/M,w=Math.sin(k/K*Math.PI),a=(i+k/K)/N*TAU,q=u*1.70,r=R*Math.sin(q)*(1+.050*w*u);return[Math.cos(a)*r,L+H*Math.cos(q)+.16*w*Math.sin(q)+(j==M?.34*w:0),Math.sin(a)*r]};
  for(let i=0;i<N;i++){const P=[],I=[];for(let j=0;j<=M;j++)for(let k=0;k<=K;k++)P.push(...at(i,k,j));for(let j=0;j<M;j++)for(let k=0;k<K;k++){const a=j*(K+1)+k;I.push(a,a+1,a+K+1,a+1,a+K+2,a+K+1)}b.raw(P,I,{c:Q[i%4],r:.9,p:PT.silk});b.rod(at(i,0,M),[Math.cos(i/N*TAU)*.10,1.9,Math.sin(i/N*TAU)*.10],.016,{c:[.62,.60,.54],r:.9,p:PT.cloth},3)}
- const o=mesh(b,solidP);o.visible=false;o.rotation.order='YXZ';o.frustumCulled=false;scene.add(o);casters.push([o,depM]);o.userData.near=()=>o.visible;
+ const o=mesh(b,solidP);o.visible=false;o.rotation.order='YXZ';o.frustumCulled=false;scene.add(o);
  /* the straps from the lines to the wing */const s=new Builder();for(const q of[-1,1])s.rod([0,1.95,0],[q*.62,0,.1],.030,{c:[.20,.18,.15],r:.9,p:PT.cloth},4);const e=mesh(s,solidP);e.visible=false;e.frustumCulled=false;scene.add(e);
  return{o,e,p:new V3,d:new V3(0,1,0),v:new V3,free:0,s:0}})();
 const _ca=new V3,_cq=new Quat,_cu=new V3(0,1,0);
