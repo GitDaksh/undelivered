@@ -114,7 +114,7 @@ vec3 em=vec3(0);
  float us=mix(uSnow,-190.,b2.r);float sn=smoothstep(us,us+190.,P.y+(n2.r-.5)*340.+(n3.r-.5)*60.)*smoothstep(.50,.24,slope-(rk.z-.5)*.2)*step(.05,bio.w);{vec3 bi=mix(vec3(.16,.42,.56),vec3(.62,.80,.88),sat(rk.w*.8+st*.5-.15));float cr=smoothstep(.10,.0,abs(fract(dot(P.xz,vec2(.8,.6))/52.+n2.r*2.2)-.5));sn=mix(sn,smoothstep(.34,.10,slope)*(1.-.75*cr),blue);A=mix(A,bi,blue);ro=mix(ro,.28,blue*.6);}
  A=mix(A,vec3(.80,.84,.90)*(.93+.1*gr.z),sn);
  /* detail relief */
- vec3 dn=mix(vec3(gr.x*2.-1.,0,gr.y*2.-1.)*.75*md+vec3(gr2.x*2.-1.,0,gr2.y*2.-1.)*.55*md+tdn*.8*(1.-sm)*(1.-ct),(d1*1.25*md+d2*.95*nr+d3*.8),max(rm,.0));dn*=1.-sn*.7;
+ vec3 dn=mix(vec3(gr.x*2.-1.,0,gr.y*2.-1.)*.75*md+vec3(gr2.x*2.-1.,0,gr2.y*2.-1.)*.55*md+tdn*.8*(1.-sm)*(1.-ct),(d1*1.25*md+d2*.95*nr+d3*.8),max(rm,.0));dn*=1.-sn*.7;dn*=1.-.62*sm*(1.-rm);
  vec2 ce=vec2(.012,0.);float cb=(texture(tNoise,P.xz/58.+ce).g-texture(tNoise,P.xz/58.-ce).g),cbb=(texture(tNoise,P.xz/58.+ce.yx).g-texture(tNoise,P.xz/58.-ce.yx).g);dn=mix(dn,vec3(-cb,0.,-cbb)*2.4,fm*(1.-rm*.7)*(.35+.65*ff));
  N=normalize(N+dn);
  float wet=smoothstep(1.7,.25,P.y+(n3.r-.5)*.8)*step(-3.,P.y);A*=1.-.52*wet;ro=mix(ro,.34,wet*.8);ro=mix(ro,.62,uRain*.7);A*=1.-uRain*.28;
