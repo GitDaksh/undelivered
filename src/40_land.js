@@ -58,7 +58,7 @@ void main(){vec2 g=position.xz;vec2 w=iP.xy+g/32.*iP.z;float h=terr(w);float d=d
  float nf=smoothstep(1500.,500.,d);if(nf>0.&&h>.5){vec3 n=normalize(vec3(terr(w-vec2(7,0))-terr(w+vec2(7,0)),14.,terr(w-vec2(0,7))-terr(w+vec2(0,7))));float st=smoothstep(.72,.42,n.y);if(st>0.){float a=vn3(P*vec3(.052,.022,.052))-.5,b=vn3(P*vec3(.15,.07,.15))-.5;P+=n*(a*15.+b*6.)*st*nf*smoothstep(.5,9.,h);}}
  vP=P;gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);}`;
 const LAND_FS=LIGHT+`in vec3 vP;out vec4 o;uniform sampler2D tRock,tGround,tFor,tTurf;uniform float uSnow;uniform vec4 uTown[7],uCity,uVol[3];uniform float uLit;
-uniform float uPix;uniform sampler2D tTA,tTI;uniform vec4 uTile[25];
+uniform float uPix;uniform sampler2D tTA;uniform vec4 uTile[25];
 /* three-way projection that only reads the sides that matter, with the level of detail worked out from the distance */
 vec3 gW;vec4 tri(sampler2D t,vec3 p,float s,float ld,out vec3 dn){vec3 q=p/s;float l=max(ld-log2(s),0.);dn=vec3(0);vec4 r=vec4(0);
  if(gW.x>0.){vec4 c=textureLod(t,q.zy,l);vec2 m=c.xy*2.-1.;dn+=vec3(0,m.y,m.x)*gW.x;r+=c*gW.x;}
@@ -121,7 +121,7 @@ void main(){vec3 P=vP;vec3 E=uCam-P;float dist=length(E);vec3 V=E/dist;
  if(blue>.004){vec3 bi=mix(vec3(.16,.42,.56),vec3(.62,.80,.88),sat(rk.w*.8+st*.5-.15));A=mix(A,bi,blue);ro=mix(ro,.28,blue*.6);}
  A=mix(A,vec3(.80,.84,.90)*(.93+.1*gr.z),sn);
  /* lanes, yards, gardens and squares in the villages */float pave=0.;
- if(dist<6500.&&P.y>1.1){int ti=int(texelFetch(tTI,ivec2(P.xz/640.+32.),0).r*255.+.5);if(ti<25){vec4 T=uTile[ti];vec2 q=(P.xz-T.xy)/T.z*.5+.5;if(all(greaterThan(q,vec2(.006)))&&all(lessThan(q,vec2(.994)))){
+ if(dist<6500.&&P.y>1.1){int ti=int(texelFetch(tFor,ivec2(wuv(P.xz)*1024.),0).g*255.+.5);if(ti<25){vec4 T=uTile[ti];vec2 q=(P.xz-T.xy)/T.z*.5+.5;if(all(greaterThan(q,vec2(.006)))&&all(lessThan(q,vec2(.994)))){
   float px=dist*uPix/max(dot(N,V),.15);vec4 m=textureLod(tTA,(vec2(ti%5,ti/5)+q)*.2,max(0.,log2(px*128./T.z)));float w=max(.022,px/12.),sty=T.w,ok=smoothstep(.55,.32,slope)*smoothstep(1.1,2.1,P.y);
   if(max(max(m.r,m.a),max(m.g,m.b))>.10){vec4 s1=texture(tRock,P.xz/(sty<.5?3.4:2.9)),s2=texture(tRock,P.zx/7.3+.3);float e1=(n3.r-.5)*.10+(gr.w-.5)*.05;
    /* yards: beaten earth, gravel, swept snow */float yd=smoothstep(.40,.74,m.g+(n3.g-.5)*.42+(gr.z-.5)*.12)*ok;vec3 yc=sty<.5?vec3(.335,.265,.175):sty<1.5?vec3(.235,.215,.180):sty<2.5?vec3(.255,.195,.125):sty<3.5?vec3(.60,.415,.255):sty<4.5?vec3(.60,.63,.69):vec3(.60,.51,.37);A=mix(A,yc*(.66+.62*gr.z)*(.82+.36*n3.r),yd*.92);
@@ -140,7 +140,7 @@ void main(){vec3 P=vP;vec3 E=uCam-P;float dist=length(E);vec3 V=E/dist;
 
  /* light thrown down into the streets by the walls around them */if(ct>.01)c+=A*uSunCol*(max(uSun.y,0.)*.05+.004)*ct*vec3(1.,.93,.84)*(1.-uNight);
  c+=em*(.25+.75*(1.-sm));o=vec4(c,1);}`;
-const landU={tTA:u(null),tTI:u(null),uTile:u(Array.from({length:25},()=>new V4(0,0,1,0))),tRock:u(tRock),tGround:u(tGround),tTurf:u(tTurf),tFor:u(null),uSnow:u(1050),uTown:u(Array.from({length:7},()=>new V4(0,0,1,0))),uCity:u(new V4(0,0,0,0)),uVol:u([new V4(0,0,1,0),new V4(0,0,1,0),new V4(0,0,1,0)]),uLit:u(0),uPix:u(.0012)};
+const landU={tTA:u(null),uTile:u(Array.from({length:25},()=>new V4(0,0,1,0))),tRock:u(tRock),tGround:u(tGround),tTurf:u(tTurf),tFor:u(null),uSnow:u(1050),uTown:u(Array.from({length:7},()=>new V4(0,0,1,0))),uCity:u(new V4(0,0,0,0)),uVol:u([new V4(0,0,1,0),new V4(0,0,1,0),new V4(0,0,1,0)]),uLit:u(0),uPix:u(.0012)};
 const landMat=mat(LAND_VS,LAND_FS,landU);const land=new THREE.Mesh(patchGeo,landMat);land.frustumCulled=false;land.renderOrder=10;
 /* height bounds for culling: 32 cells of 64 texels down to 80 m leaves */
 const LV=[];{let n=MAPN/8;let mx=new Float32Array(n*n).fill(-1e9),mn=new Float32Array(n*n).fill(1e9);for(let j=0;j<MAPN;j++)for(let i=0;i<MAPN;i++){const k=(j>>3)*n+(i>>3),h=HM[j*MAPN+i];if(h>mx[k])mx[k]=h;if(h<mn[k])mn[k]=h}/* a patch also owns the slope that runs into its neighbour */for(let b=0;b<n;b++)for(let a=0;a<n;a++){const k=b*n+a;let m=mx[k];const x0=a*8-2,z0=b*8-2;for(let q=0;q<12;q++)for(const[i,j]of[[x0+q,z0],[x0+q,z0+1],[x0+q,z0+10],[x0+q,z0+11],[x0,z0+q],[x0+1,z0+q],[x0+10,z0+q],[x0+11,z0+q]]){if(i<0||j<0||i>=MAPN||j>=MAPN)continue;const h=HM[j*MAPN+i];if(h>m)m=h}mx[k]=m}LV.push({n,mx,mn});

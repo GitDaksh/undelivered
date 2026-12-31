@@ -15,7 +15,7 @@ function growForest(){const n=1024,s=WORLD/n;for(let j=0;j<n;j++)for(let i=0;i<n
    if(B[3]>.02)v=lerp(v,Math.max(smooth(.56,.66,m),smooth(150,300,h)*smooth(.38,.52,m))*st*hs,B[3]);if(x>11000&&z<-10500)v*=.12;d=v;
    for(const k of clearings){const q=Math.hypot(x-k[0],z-k[1]);if(q<k[2]*1.4)d*=smooth(k[2]*.8,k[2]*1.4,q)}}
   FOR[j*n+i]=d*255}
- const t=new THREE.DataTexture(FOR,n,n,THREE.RedFormat,THREE.UnsignedByteType);t.minFilter=t.magFilter=LIN;t.needsUpdate=true;landU.tFor.value=t}
+ /* red: how thick the woods are. green: which village sheet covers this spot (255: none). together, because a page only gets 16 textures per shader */const a=new Uint8Array(n*n*2);for(let i=0;i<n*n;i++){a[i*2]=FOR[i];a[i*2+1]=255}{const q=v=>clamp(Math.floor((v/WORLD+.5)*n),0,n-1);TILES.forEach(([x0,z0,x1,z1],k)=>{for(let j=q(z0);j<=q(z1);j++)for(let i=q(x0);i<=q(x1);i++)a[(j*n+i)*2+1]=k})}const t=new THREE.DataTexture(a,n,n,THREE.RGFormat,THREE.UnsignedByteType);t.minFilter=t.magFilter=LIN;t.needsUpdate=true;landU.tFor.value=t}
 /* a sheet of leaves, painted once: red = light, green = colour shift, alpha = shape
    tiles: broad leaves, needles, fir branch / round crown, fir crown, bush */
 const tLeaf=(()=>{const T=512,c=document.createElement('canvas');c.width=T*4;c.height=T*2;const x=c.getContext('2d',{willReadFrequently:true}),r=rng(91);const T5=()=>.5+(r()-.5)*.86,col=(l,h=T5(),b=T5())=>`rgb(${Math.round(clamp(l)*255)},${Math.round(clamp(h)*255)},${Math.round(clamp(b)*255)})`;
