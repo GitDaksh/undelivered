@@ -17,19 +17,22 @@ pass(NOISE+`out vec4 o;void main(){vec2 p=gl_FragCoord.xy/512.;float a=pf(p*5.,5
  float k=sat(.5+a*.72+(b-.5)*.42+d*.10);o=vec4(k,sat(.5+c*.9),sat(.5+pf(p*3.+.7,3.,3)*.9),b);}`).run(wxRT);
 /* cloud density shared by the view ray, light ray, ground shadows and reflections */
 const CLOUD=`
-uniform float uClType;
-float cloudD(vec3 p,bool fine){float h=(p.y-uCl.x)/(uCl.y-uCl.x);if(h<=0.||h>=1.)return 0.;vec2 w=p.xz+uCl2.zw;vec4 wx=textureLod(tWx,w/21000.,0.);
+uniform float uClType;float gT=0.;
+/* under a closed sky the blue goes out of the light */
+float overc(){return smoothstep(.80,.96,uCl.z);}
+vec3 greyer(vec3 c,float k){float l=dot(c,vec3(.2126,.7152,.0722));return mix(c,vec3(.90,.965,1.03)*l*k,overc());}
+float cloudD(vec3 p,bool fine){float h=(p.y-uCl.x)/(uCl.y-uCl.x);if(h<=-.02||h>=1.)return 0.;vec2 w=p.xz+uCl2.zw;vec4 wx=textureLod(tWx,w/21000.,0.);if(uClType<.5){vec4 b=textureLod(tWx,w/4700.+.37,0.);h-=(wx.a*.16+b.r*.20+textureLod(tC3,(p+vec3(uCl2.z,0.,uCl2.w)*1.05)/1150.,0.).g*.15)-.10;}if(h<=0.)return 0.;
  float cv=smoothstep(1.-uCl.z,1.-uCl.z+.34,wx.r);if(cv<=.001)return 0.;
  float top=mix(1.,mix(.28,1.,sat(wx.g*1.25-.12)*cv),uClType);
  float g=mix(smoothstep(0.,.22,h)*smoothstep(1.,.45,h),smoothstep(0.,.09,h)*smoothstep(top,top*.42,h),uClType);
  vec3 q=(p+vec3(uCl2.z,0.,uCl2.w)*1.05);float n=textureLod(tC3,q/2400.,0.).r;float n2=textureLod(tC3,q/760.+.31,0.).g;
  float d=cv*g-(1.-n)*.62-(1.-n2)*.36+.10;if(d<=0.)return 0.;
- if(fine){vec3 e=textureLod(tC3,q/255.+vec3(0,uTime*.0016,0),0.).gba;float k=mix(e.y,1.-e.y,sat(h*3.));d-=((1.-k)*.55+(1.-e.z)*.22)*uCl2.x*(1.-d*.6);}
+ if(fine){vec3 e=textureLod(tC3,q/255.+vec3(0,uTime*.0016,0),0.).gba;float k=mix(e.y,1.-e.y,sat(h*3.));d-=((1.-k)*.55+(1.-e.z)*.22)*uCl2.x*(1.-d*.6);if(d>0.&&gT<9000.){vec3 e2=textureLod(tC3,q/88.+vec3(.17,uTime*.0024,.4),0.).gba;float k2=mix(e2.y,1.-e2.y,sat(h*2.2));d-=((1.-k2)*.24+(1.-e2.z)*.11)*uCl2.x*(1.-d*.8);}return sat(d*5.2);}
  return sat(d*3.4);}
 float cloudLight(vec3 p,vec3 l,float k){float s=0.,t=0.;float dt=38.;for(int i=0;i<5;i++){t+=dt;s+=cloudD(p+l*(t-dt*.5),false)*dt;dt*=1.72;}return s*uCl.w*k;}
 vec3 cloudShade(vec3 p,float c,float d,vec3 l,vec3 skyA,vec3 gndA){float h=sat((p.y-uCl.x)/(uCl.y-uCl.x));float od=cloudLight(p,l,1.);
  float a=exp(-od)*(hg(c,.78)*.62+hg(c,-.18)*.38)+exp(-od*.30)*.42*hg(c,.42)+exp(-od*.085)*.20*(1./(4.*PI))*1.6;
- float pw=1.-.55*exp(-d*6.-od*.6);vec3 s=uSunHi*a*pw*3.25;vec3 am=mix(gndA,skyA,.35+.65*h)*(.42+.62*h)*(1.-.30*d);
+ float pw=1.-.55*exp(-d*6.-od*.6);vec3 s=uSunHi*a*pw*3.25;vec3 am=mix(gndA,skyA,.35+.65*h)*(.42+.62*h)*(1.-.30*d);if(uClType<.5){float th=textureLod(tWx,(p.xz+uCl2.zw)/3300.+.13,0.).r,t2=textureLod(tWx,(p.xz+uCl2.zw)/9100.+.61,0.).a;am*=mix(1.,.34+1.15*smoothstep(.30,.72,th*.55+t2*.45),overc());}
  vec3 r=s+am;if(uFlash>.001){vec3 q=uFlashP-p;r+=vec3(.6,.72,1.)*uFlash*6./(1.+dot(q,q)*1.2e-6);}return r;}
 `;
 const uClType=u(1);
@@ -38,10 +41,10 @@ const cshPass=pass(CLOUD+`out vec4 o;void main(){vec2 g=(gl_FragCoord.xy/384.-.5
  for(int i=0;i<10;i++){float y=uCl.x+th*(float(i)+.5)/10.;s+=cloudD(vec3(g.x,0,g.y)+l*y,false);}s*=th/10.*length(l)*uCl.w;o=vec4(mix(.10,1.,exp(-s*.55)),0,0,1);}`,{uClType});
 /* 360 degree picture of the sky, blurred copies light the world and fill reflections */
 const panoPass=pass(SKYCOL+CLOUD+`out vec4 o;void main(){vec2 q=gl_FragCoord.xy/vec2(512.,256.);float a=(q.x-.5)*TAU,t=q.y*PI;vec3 d=vec3(cos(a)*sin(t),cos(t),sin(a)*sin(t));
- vec3 r=vec3(d.x,abs(d.y),d.z);vec3 c=skyLut(normalize(vec3(r.x,max(r.y,.004),r.z)))+nightSky(r);
+ vec3 r=vec3(d.x,abs(d.y),d.z);vec3 c=greyer(skyLut(normalize(vec3(r.x,max(r.y,.004),r.z)))+nightSky(r),.60);
  float cy=clamp(uCam.y*.25,20.,uCl.x-60.);vec3 ro=vec3(uCam.x,cy,uCam.z);float ta=(uCl.x-ro.y)/max(r.y,.012),tb=(uCl.y-ro.y)/max(r.y,.012);
- if(ta<30000.){tb=min(tb,ta+7000.);float T=1.;vec3 S=vec3(0);float ds=(tb-ta)/14.;vec3 hz=skyLut(normalize(vec3(r.x,.02,r.z)))+nightSky(vec3(0,.05,0));float cc=dot(r,uSun);
-  for(int i=0;i<14;i++){vec3 p=ro+r*(ta+ds*(float(i)+.5));float k=cloudD(p,false);if(k>.01){float e=exp(-k*uCl.w*ds);vec3 l=cloudShade(p,cc,k,uSun,skyLut(vec3(0,1,0))*1.6+nightSky(vec3(0,1,0)),hz*.5);S+=T*(1.-e)*l;T*=e;if(T<.03)break;}}
+ if(ta<30000.){tb=min(tb,ta+7000.);float T=1.;vec3 S=vec3(0);float ds=(tb-ta)/14.;vec3 hz=greyer(skyLut(normalize(vec3(r.x,.02,r.z)))+nightSky(vec3(0,.05,0)),.60);float cc=dot(r,uSun);
+  for(int i=0;i<14;i++){vec3 p=ro+r*(ta+ds*(float(i)+.5));float k=cloudD(p,false);if(k>.01){float e=exp(-k*uCl.w*ds);vec3 l=cloudShade(p,cc,k,uSun,greyer(skyLut(vec3(0,1,0))*1.6+nightSky(vec3(0,1,0)),.80),hz*.5);S+=T*(1.-e)*l;T*=e;if(T<.03)break;}}
   float f=exp(-ta*uHaze.x*.55);c=mix(c,S+T*c,f);}
  if(d.y<0.){float k=smoothstep(0.,-.35,d.y);c=mix(c*.55,c*.10+uSunCol*max(uSun.y,0.)*vec3(.010,.020,.024)+vec3(0),k);}
  o=vec4(min(c,vec3(60.)),1);}`,{uClType});
@@ -51,13 +54,13 @@ layout(location=0)out vec4 o;
 vec3 rel(vec2 q,float z){vec4 p=uIVP*vec4(q*2.-1.,z*2.-1.,1.);return p.xyz/p.w;}
 void main(){vec2 q=gl_FragCoord.xy/uRes;float z=texture(tDepth,q).r;vec3 p=rel(q,z);float dist=length(p);vec3 rd=p/dist;bool sky=z>=.9999999;float ts=sky?60000.:dist;
  float jit=fract(ign(gl_FragCoord.xy)+uFrame*.61803399);vec3 ro=uCam;float cc=dot(rd,uSun);
- vec3 zen=skyLut(vec3(0,1,0))*1.5+nightSky(vec3(0,1,0));vec3 hd=normalize(vec3(rd.x,max(rd.y,.012),rd.z));vec3 hzc=(skyLut(hd)+nightSky(hd));
+ vec3 zen=greyer(skyLut(vec3(0,1,0))*1.5+nightSky(vec3(0,1,0)),.80);vec3 hd=normalize(vec3(rd.x,max(rd.y,.012),rd.z));vec3 hzc=greyer(skyLut(hd)+nightSky(hd),.60);
  /* clouds */
  float T=1.;vec3 S=vec3(0);float dc=0.,wc=0.;
  {float a=(uCl.x-ro.y)/rd.y,b=(uCl.y-ro.y)/rd.y;float t0=max(0.,min(a,b)),t1=max(a,b);if(ro.y>uCl.x&&ro.y<uCl.y)t0=0.;t1=min(min(t1,ts),t0+16000.);if(t0>42000.)t1=t0;
   if(t1>t0+1.){int N=int(uSteps);float len=t1-t0;float prev=0.;float zero=0.;
    for(int i=0;i<N;i++){float f=(float(i)+jit)/float(N);float s=len*pow(f,1.45);float ds=len*(pow((float(i)+1.)/float(N),1.45)-pow(float(i)/float(N),1.45));vec3 x=ro+rd*(t0+s);
-    float k=cloudD(x,t0+s<9000.);if(k>.004){float e=exp(-k*uCl.w*ds);vec3 l=cloudShade(x,cc,k,uSun,zen,hzc*.45);float w=T*(1.-e);S+=w*l;dc+=w*(t0+s);wc+=w;T*=e;if(T<.012){T=0.;break;}}}
+    gT=t0+s;float k=cloudD(x,gT<26000.);if(k>.004){float e=exp(-k*uCl.w*ds);vec3 l=cloudShade(x,cc,k,uSun,zen,hzc*.45);float w=T*(1.-e);S+=w*l;dc+=w*(t0+s);wc+=w;T*=e;if(T<.012){T=0.;break;}}}
    if(wc>0.)dc/=wc;}}
  if(wc<=0.)dc=ts;
  /* haze */
