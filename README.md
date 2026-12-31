@@ -9,7 +9,7 @@ Created by **Daksh**.
 ![Flying through the slot canyon](media/canyon.jpg)
 ![Port Meridian and its bridge](media/city.jpg)
 ![The stone towers in the south](media/towers.jpg)
-![A coral atoll](media/atoll.jpg)
+![The jungle island and its stepped pyramid](media/jungle.jpg)
 
 ## What is in it
 
@@ -44,6 +44,10 @@ Created by **Daksh**.
 A line at the bottom of the screen always says what to press next. You can turn it off in the settings.
 
 It is made for a laptop or desktop with a keyboard. Chrome gives the smoothest results.
+
+## Put it online
+
+The game is one file, `index.html`, so any static host works. On Vercel: import this repository, choose the framework preset **Other**, leave the build settings empty and press Deploy.
 
 ## How it is made
 

@@ -1,6 +1,9 @@
 /* ===================== BUILDER: solid things made of simple shapes, one shared material ===================== */
 /* pattern ids used by the material */
-const PT={plain:0,paint:1,fabric:2,wood:3,plaster:4,tile:5,stone:6,glass:7,glow:8,leather:9,metal:10,plank:11,rust:12,skin:13,lens:14,cloth:15,facade:16,glassf:17,ice:18,thatch:19};
+const PT={plain:0,paint:1,fabric:2,wood:3,plaster:4,tile:5,stone:6,glass:7,glow:8,leather:9,metal:10,plank:11,rust:12,skin:13,lens:14,cloth:15,facade:16,glassf:17,ice:18,thatch:19,steel:20,strata:21};
+/* the layered desert rock, the same bands the cliffs have */
+const STRATA=`vec3 strataC(vec3 P,float k,float dist){float ly=P.y+dot(P.xz,vec2(.09,-.05))*.35+(texture(tNoise,P.xz/271.).r-.5)*11.+(texture(tNoise,P.xz/37.).r-.5)*1.3;float st=texture(tNoise,vec2(ly/61.,.31)).r*.6+texture(tNoise,vec2(ly/13.,.77)).b*.4;vec3 r=mix(vec3(.30,.115,.055),vec3(.62,.315,.165),sat(st*1.7-.35+k*.55));r=mix(r,mix(vec3(.72,.50,.33),vec3(.36,.125,.065),smoothstep(.40,.60,texture(tNoise,vec2(ly/190.,.57)).r)),.62);r=mix(r,vec3(.80,.63,.46),smoothstep(.58,.66,texture(tNoise,vec2(ly/34.,.13)).g)*.62);return r*(1.-.34*smoothstep(.56,.66,texture(tNoise,vec2(ly/7.5,.41)).b)*smoothstep(2600.,500.,dist));}
+`;
 class Builder{constructor(){this.p=[];this.n=[];this.c=[];this.m=[];this.i=[];this.M=new M4;this.st=[]}
  push(m){this.st.push(this.M.clone());this.M.multiply(m);return this}pop(){this.M=this.st.pop();return this}
  at(x,y,z,rx=0,ry=0,rz=0,s=1){return this.push(new M4().compose(new V3(x,y,z),new Quat().setFromEuler(new Euler(rx,ry,rz,'YXZ')),Array.isArray(s)?new V3(...s):new V3(s,s,s)))}
@@ -38,7 +41,7 @@ void main(){vec3 p=position,n=normal;vS=0.;vC=col;vL=position;vLN=normal;vM=mt;
  gl_Position=projectionMatrix*viewMatrix*w;
 #endif
 }`;
-const SOL_FS=LIGHT+`in vec3 vP,vN,vL,vC,vLN;in vec4 vM;in float vS;out vec4 o;uniform float uGlowK;uniform vec3 uP1,uP2,uP3;
+const SOL_FS=LIGHT+STRATA+`in vec3 vP,vN,vL,vC,vLN;in vec4 vM;in float vS;out vec4 o;uniform float uGlowK;uniform vec3 uP1,uP2,uP3;
 vec4 tn(vec3 p,float s){vec3 w=pow(abs(normalize(vLN)),vec3(4.));w/=w.x+w.y+w.z;return texture(tNoise,p.zy/s)*w.x+texture(tNoise,p.xz/s)*w.y+texture(tNoise,p.xy/s)*w.z;}
 void main(){vec3 P=vP,E=uCam-P;float dist=length(E);vec3 V=E/dist,N=normalize(vN);if(!gl_FrontFacing)N=-N;vec3 A=vC;float ro=vM.x,me=vM.y,em=vM.z;int p=int(vM.w+.5);vec3 q=vL+vS*13.7;float ao=1.;float nr=smoothstep(260.,30.,dist);vec3 ex=vec3(0);
  if(A.r<-1.5){A=A.r>-2.5?uP1:A.r>-3.5?uP2:uP3;}else if(A.r<0.)A=vec3(.60,.61,.62);
@@ -54,6 +57,8 @@ void main(){vec3 P=vP,E=uCam-P;float dist=length(E);vec3 V=E/dist,N=normalize(vN
  else if(p==9){vec4 a=tn(q,.5);A*=.7+.6*a.r;ro=.55;}
  else if(p==10){vec4 a=tn(q,1.1);ro=clamp(ro+(a.r-.5)*.3,.08,1.);A*=.8+.35*a.b;}
  else if(p==12){vec4 a=tn(q,3.7),b=tn(q,.8);float r=smoothstep(.40,.66,a.r*.6+b.r*.4);A=mix(A,mix(vec3(.17,.065,.028),vec3(.30,.13,.05),b.r),r*.9);ro=mix(ro,.92,r);me*=1.-r;}
+ else if(p==20){/* riveted plates: seams, a row of rivets beside them, rust runs and soot */bool sx=abs(vLN.x)>abs(vLN.z),fl=abs(vLN.y)>.6;vec2 g=fl?q.xz:vec2(sx?q.z:q.x,q.y),cs=vec2(2.05,6.4),c=g/cs+vec2(.5,.27);vec2 f=.5-abs(fract(c)-.5);float id=h21(floor(c)+3.);vec4 a=tn(q,13.),b=tn(q*vec3(1.,.16,1.),2.6);float px=dist*.0011;vec2 sd=f*cs;float sm=max(smoothstep(.05+px,.0,sd.x),smoothstep(.05+px,.0,sd.y))*min(1.,.10/max(px,.02));A*=.84+.13*id+.24*a.r;A*=1.-.40*sm;A=mix(A,vec3(.17,.062,.028),smoothstep(.60,.84,b.r*.62+a.g*.48)*.55);A=mix(A,A*vec3(.56,.56,.60),smoothstep(.48,.80,b.g)*.36);vec2 rv=vec2(sd.x-.17,(abs(fract(g.y/.36)-.5))*.36);float rr=smoothstep(.065,.035,length(rv))*smoothstep(95.,22.,dist);A*=1.+.30*rr;vec3 tg=fl||!sx?vec3(1,0,0):vec3(0,0,1);N=normalize(N+tg*(rv.x*6.)*rr+tg*sm*.10);ro=.60;me=0.;}
+ else if(p==21){/* carved out of the canyon itself */vec4 a=tn(q,9.),b=tn(q,1.7);A=mix(strataC(P,a.r-.5,dist),A,.50)*(.70+.50*a.b)*(.82+.36*b.r);A*=mix(.50,1.,smoothstep(0.,3.4,P.y));N=normalize(N+(b.rgb-.5)*.34*nr+(a.rgb-.5)*.16);ro=.93;}
  else if(p==15){vec4 a=tn(q,.6);A*=.8+.35*a.r;ro=.95;}
  else if(p==16||p==17){bool sx=abs(vLN.x)>abs(vLN.z);float hu=sx?vL.z:vL.x,hv=vL.y;vec4 a=tn(q,9.);A*=.86+.24*a.r;
   if(abs(vLN.y)>.5){A*=.5+.3*a.b;ro=.95;}

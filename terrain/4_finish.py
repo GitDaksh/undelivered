@@ -23,6 +23,14 @@ def carve(pts,half=66,wall=150,floor=-11.):
 carve([(13960,-2235),(14200,-2210),(14430,-2190),(14640,-2260),(14860,-2480),(15020,-2620)])
 carve([(14430,-2190),(14560,-2120),(14640,-1960)],60,140)
 carve([(10900,-1905),(10700,-1950),(10480,-2010)],80,130)
+# a gully through each of the red arches, so you can fly on after the disc
+def saddle(x,z,nx,nz,L,half=40,reach=380):
+    r=reach+420; i0,i1=[int((v/W+.5)*N) for v in(x-r,x+r)]; j0,j1=[int((v/W+.5)*N) for v in(z-r,z+r)]
+    gx,gz=np.meshgrid(X[i0:i1],X[j0:j1]); al=np.abs((gx-x)*nx+(gz-z)*nz); b=np.abs((gx-x)*nz-(gz-z)*nx)+noise[j0:j1,i0:i1]*6
+    k=np.clip((al-30)/110,0,1); k=k*k*(3-2*k); t=np.maximum(0,b-half); lim=L-10*k+np.maximum(0,al-reach)*.35+t*.35+(t/60)**2*20
+    h=H[j0:j1,i0:i1]; d=h-lim; H[j0:j1,i0:i1]=np.where(d>0,lim+noise[j0:j1,i0:i1]*.8,h); print('gully',int((d>0).sum()),'cells')
+saddle(16300,900,.891,.454,116)
+saddle(12800,1050,-.296,.955,134)
 # harbours: water you can taxi on
 land=H>=.35
 for k,mx,mz,zx,zz,lake in json.load(open('terrain/harbours.json')):
