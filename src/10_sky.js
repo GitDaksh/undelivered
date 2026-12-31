@@ -35,8 +35,8 @@ const SKYCOL=`
 vec3 nightSky(vec3 d){float h=sat(d.y);return (mix(vec3(.0052,.0085,.0155),vec3(.0014,.0026,.0062),pow(h,.45))+vec3(.010,.013,.018)*pow(max(dot(d,uMoon),0.),6.)*.5)*uNight;}
 vec3 stars(vec3 d){if(d.y<-.02)return vec3(0);float a=.35;d.xy=mat2(cos(a),sin(a),-sin(a),cos(a))*d.xy;vec3 c=vec3(0);
  vec3 ad=abs(d);vec2 q;float f;if(ad.x>ad.y&&ad.x>ad.z){q=d.yz/ad.x;f=d.x>0.?0.:1.;}else if(ad.y>ad.z){q=d.xz/ad.y;f=d.y>0.?2.:3.;}else{q=d.xy/ad.z;f=d.z>0.?4.:5.;}
- for(int k=0;k<3;k++){float s=70.+float(k)*85.;vec2 g=q*s;vec2 i=floor(g);float r=h21(i+f*91.7+float(k)*37.1);if(r>.955){vec2 o=vec2(h21(i+3.1+f),h21(i+8.7+f))*.7+.15;float m=pow((r-.955)*22.2,6.)*3.4+.08;
-  float l=length(fract(g)-o)/s*900.;float tw=.75+.25*sin(uTime*(2.+r*5.)+r*600.);c+=m*tw*exp(-l*l*1.15)*mix(vec3(.65,.78,1.),vec3(1.,.82,.62),h21(i+5.5));}}
+ for(int k=0;k<3;k++){float s=70.+float(k)*85.;vec2 g=q*s;vec2 i=floor(g);float r=h21(i+f*91.7+float(k)*37.1);if(r>.955){vec2 o=vec2(h21(i+3.1+f),h21(i+8.7+f))*.7+.15;float m=3.4*exp2(-8.5*pow(1.-(r-.955)*22.2,.62));
+  float l=length(fract(g)-o)/s*1050.;float tw=.75+.25*sin(uTime*(2.+r*5.)+r*600.);c+=m*tw*exp(-l*l*1.15)*mix(vec3(.65,.78,1.),vec3(1.,.82,.62),h21(i+5.5));}}
  float b=exp(-pow(dot(d,normalize(vec3(.35,.25,.9)))*3.1,2.));float n=vn3(d*5.)*.5+vn3(d*13.)*.3+vn3(d*33.)*.2;float n2=vn3(d*9.+7.);
  c+=vec3(.55,.6,.8)*b*pow(n,2.3)*.17*mix(1.,.35,smoothstep(.45,.75,n2)*b);return c;}
 vec3 moonDisc(vec3 d,float bl){float c=dot(d,uMoon);float a=acos(min(c,1.));float r=.0125;if(a>r*8.)return vec3(0);float m=smoothstep(r,r*.93,a);vec3 t=normalize(cross(uMoon,vec3(.2,1.,.1))),b=cross(uMoon,t);vec2 q=vec2(dot(d,t),dot(d,b))/r;
@@ -44,10 +44,13 @@ vec3 moonDisc(vec3 d,float bl){float c=dot(d,uMoon);float a=acos(min(c,1.));floa
 `;
 const uSunDisc=u(1),uStar=u(0);
 const skyMat=mat(`in vec3 position;out vec3 vD;uniform mat4 uISky;void main(){vec4 p=uISky*vec4(position.xy,1.,1.);vD=p.xyz/p.w;gl_Position=vec4(position.xy,1.,1.);}`,
-SKYCOL+`in vec3 vD;out vec4 o;uniform float uSunDisc,uStar;uniform vec3 uE0;void main(){vec3 d=normalize(vD);vec3 c=skyLut(d);c+=nightSky(d);
- if(uStar>.001)c+=stars(d)*uStar*.35;if(uNight>.001)c+=moonDisc(d,0.)*uNight;
+SKYCOL+`in vec3 vD;out vec4 o;uniform float uSunDisc,uStar,uAur;uniform vec3 uE0;
+/* northern lights: folded curtains, green below and violet above */
+vec3 aurora(vec3 d){vec3 s=vec3(0);float j=ign(gl_FragCoord.xy+uFrame*5.3);for(int i=0;i<18;i++){float h=(float(i)+j)/18.;float r=(1.+h*1.5)/(d.y+.10);vec2 p=d.xz*r;vec2 w=vec2(texture(tNoise,p*.021+vec2(uTime*.0016,0.)).r,texture(tNoise,p*.017-vec2(0.,uTime*.0013)).g)-.5;p+=w*7.;float b=abs(sin(p.y*.62+p.x*.16+w.x*5.));float c=exp(-b*b*46.);float ray=.45+.9*texture(tNoise,vec2(p.x*.115+uTime*.004,.3)).b;s+=mix(vec3(.05,.95,.38),vec3(.50,.10,.85),smoothstep(.15,.85,h))*c*ray*exp(-h*2.1);}return s*smoothstep(.02,.20,d.y)*.030;}
+void main(){vec3 d=normalize(vD);vec3 c=skyLut(d);c+=nightSky(d);
+ if(uStar>.001)c+=stars(d)*uStar*.35;if(uNight>.001)c+=moonDisc(d,0.)*uNight;if(uAur>.01&&d.y>.02)c+=aurora(d)*uAur;
  float a=acos(min(dot(d,uSkySun),1.));float R=.0062;float m=smoothstep(R,R*.86,a);float lm=1.-.55*(1.-sqrt(max(0.,1.-a*a/(R*R))));
- c+=uSunHi*uSunDisc*(m*lm*26.+.05*exp(-a*40.)+.55*exp(-a*260.));o=vec4(min(c,vec3(900.)),1.);}`,{uISky:u(new M4),uSunDisc,uStar,uE0},{depthTest:true,depthWrite:false,depthFunc:THREE.LessEqualDepth});
+ c+=uSunHi*uSunDisc*(m*lm*26.+.05*exp(-a*40.)+.55*exp(-a*260.));o=vec4(min(c,vec3(900.)),1.);}`,{uISky:u(new M4),uSunDisc,uStar,uAur:u(0),uE0},{depthTest:true,depthWrite:false,depthFunc:THREE.LessEqualDepth});
 const skyMesh=new THREE.Mesh(fsGeo,skyMat);skyMesh.frustumCulled=false;skyMesh.renderOrder=50;
 /* sunlight colour on the CPU, same atmosphere */
 function sunTransmit(elev,altKm){const Rg=6360,Rt=6460;const r0=Rg+altKm,mu=Math.sin(elev),b=r0*mu,t=-b+Math.sqrt(b*b-r0*r0+Rt*Rt),n=48,dt=t/n;let R=0,M=0,O=0;

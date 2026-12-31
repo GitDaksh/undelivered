@@ -384,15 +384,15 @@ def view(H,W=None,name='map.png',box=None,sun=(-0.62,-0.45,0.64)):
 if __name__=='__main__':
     import json
     H,W,D,E,info,pad,X,Z=bake()
-    np.savez('terrain/raw.npz',H=H,W=W,D=D)
-    json.dump(info,open('terrain/info.json','w'))
+    np.savez('bake/raw.npz',H=H,W=W,D=D)
+    json.dump(info,open('bake/info.json','w'))
     print(info, H.max(), (H>0).mean())
-    view(H,name='terrain/map.png')
-    Image.open('terrain/map.png').resize((1000,1000),Image.LANCZOS).save('terrain/map_s.png')
+    view(H,name='shots/map.png')
+    Image.open('shots/map.png').resize((1000,1000),Image.LANCZOS).save('shots/map_s.png')
     tiles=[(-5200,3500,-3200,5500),(-2400,2300,-400,4300),(1500,3300,4300,6100),(3600,-1700,6400,1100),(-5600,-5700,-3000,-3100),(4300,-6500,5100,-5700)]
     ims=[]
     for k,b in enumerate(tiles):
-        view(H,name='terrain/t.png',box=b); ims.append(Image.open('terrain/t.png').resize((500,500),Image.LANCZOS))
+        view(H,name='shots/t.png',box=b); ims.append(Image.open('shots/t.png').resize((500,500),Image.LANCZOS))
     S=Image.new('RGB',(1500,1000))
     for k,i in enumerate(ims): S.paste(i,((k%3)*500,(k//3)*500))
-    S.save('terrain/tiles.png')
+    S.save('shots/tiles.png')

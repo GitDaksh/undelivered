@@ -1,6 +1,6 @@
 /* ===================== FRAME: draw order, exposure, bloom, colour ===================== */
 /* scene: everything solid. scene2: water and see-through things, drawn second so water can mirror the first */
-const scene=new THREE.Scene(),scene2=new THREE.Scene();scene.add(land,skyMesh);scene2.add(sea,lake);
+const scene=new THREE.Scene(),scene2=new THREE.Scene();scene.add(land,skyMesh);scene2.add(sea,...LAKES.map(l=>l.m));
 const cam=new THREE.PerspectiveCamera(56,1,1.4,62000);
 const Q={scale:.75,volDiv:2,steps:44,trees:1,cap:3.7e6};
 let W=0,H=0,OW=0,OH=0,sceneRT,opRT,hdrRT,taaA,taaB,histOk=0;const PV=new M4,IVP=new M4,VP=new M4,VPu=new M4,IVPu=new M4,PVu=new M4,P0=new M4,pCam=new V3,pPl=new M4;
@@ -73,12 +73,12 @@ function renderFrame(dt,first){
  G.uCSA.value.set(Math.round(cam.position.x/200)*200,Math.round(cam.position.z/200)*200,1/18000);if(panoTick%2==0||first)cshPass.run(cshRT);
  if(panoTick%4==0||first)panoPass.run(panoRT);panoTick++;
  hooks.shadow&&hooks.shadow();
- sea.material.uniforms.uCen.value.set(cam.position.x,cam.position.z);updateLand(cam);lake.visible=cam.position.distanceTo(_s.set(LAKE.x,LAKE.y,LAKE.z))<9000&&cam.position.y>LAKE.y-20;
+ sea.material.uniforms.uCen.value.set(cam.position.x,cam.position.z);updateLand(cam);for(const L of LAKES)L.m.visible=cam.position.distanceTo(_s.set(L.x,L.y,L.z))<9000&&cam.position.y>L.y-20;
  /* camera matrices relative to the eye, once clean and once shifted by a fraction of a pixel */
  const rot=m=>{m.copy(cam.matrixWorldInverse);m.elements[12]=m.elements[13]=m.elements[14]=0;return m};P0.copy(cam.projectionMatrix);rot(VPu).premultiply(P0);IVPu.copy(VPu).invert();
  const j=HALT[G.uFrame.value%16];cam.projectionMatrix.elements[8]-=2*j[0]/W;cam.projectionMatrix.elements[9]-=2*j[1]/H;rot(VP).premultiply(cam.projectionMatrix);IVP.copy(VP).invert();skyMat.uniforms.uISky.value.copy(IVP);
  renderer.setRenderTarget(sceneRT);renderer.setClearColor(0,1);renderer.clear(true,true,false);renderer.render(scene,cam);
- copyPass.u.t.value=sceneRT.texture;copyPass.u.tD.value=sceneRT.depthTexture;copyPass.run(opRT);seaMatU.tOp.value=opRT.texture;seaMatU.uVPc.value.copy(VP);lakeMat.uniforms.tOp.value=opRT.texture;lakeMat.uniforms.uVPc.value.copy(VP);
+ copyPass.u.t.value=sceneRT.texture;copyPass.u.tD.value=sceneRT.depthTexture;copyPass.run(opRT);seaMatU.tOp.value=opRT.texture;fx.m.uniforms.tOp.value=opRT.texture;seaMatU.uVPc.value.copy(VP);for(const L of LAKES){L.m.material.uniforms.tOp.value=opRT.texture;L.m.material.uniforms.uVPc.value.copy(VP)}
  plane2.position.copy(plane.position);plane2.quaternion.copy(plane.quaternion);plane2.visible=plane.visible;renderer.setRenderTarget(sceneRT);renderer.render(scene2,cam);cam.projectionMatrix.copy(P0);
  const v=volPass.u;v.tDepth.value=sceneRT.depthTexture;v.tHist.value=volA.texture;v.uIVP.value.copy(IVP);v.uPVP.value.copy(PV);v.uRes.value.set(volA.width,volA.height);v.uDCam.value.copy(cam.position).sub(pCam);v.uSteps.value=Q.steps;v.uHistOk.value=histOk&&volOk;volPass.run(volB);[volA,volB]=[volB,volA];volOk=1;PV.copy(VPu);
  compU.tScene.value=sceneRT.texture;compU.tDepth.value=sceneRT.depthTexture;compU.tVol.value=volA.texture;compU.uHR.value.set(volA.width,volA.height);compU.uNF.value.set(cam.near,cam.far);compPass.run(hdrRT);

@@ -1,6 +1,6 @@
 /* ===================== BUILDER: solid things made of simple shapes, one shared material ===================== */
 /* pattern ids used by the material */
-const PT={plain:0,paint:1,fabric:2,wood:3,plaster:4,tile:5,stone:6,glass:7,glow:8,leather:9,metal:10,plank:11,rust:12,skin:13,lens:14,cloth:15};
+const PT={plain:0,paint:1,fabric:2,wood:3,plaster:4,tile:5,stone:6,glass:7,glow:8,leather:9,metal:10,plank:11,rust:12,skin:13,lens:14,cloth:15,facade:16,glassf:17,ice:18,thatch:19};
 class Builder{constructor(){this.p=[];this.n=[];this.c=[];this.m=[];this.i=[];this.M=new M4;this.st=[]}
  push(m){this.st.push(this.M.clone());this.M.multiply(m);return this}pop(){this.M=this.st.pop();return this}
  at(x,y,z,rx=0,ry=0,rz=0,s=1){return this.push(new M4().compose(new V3(x,y,z),new Quat().setFromEuler(new Euler(rx,ry,rz,'YXZ')),Array.isArray(s)?new V3(...s):new V3(s,s,s)))}
@@ -29,7 +29,7 @@ in vec4 iA,iB;in vec3 iC;
 out vec3 vP,vN,vL,vC,vLN;out vec4 vM;out float vS;
 void main(){vec3 p=position,n=normal;vS=0.;vC=col;vL=position;vLN=normal;vM=mt;
 #ifdef INST
- float c=cos(iB.x),s=sin(iB.x);mat3 R=mat3(c,0,-s,0,1,0,s,0,c);p=R*(p*vec3(iB.y,iB.z,iB.y))+iA.xyz;n=normalize(R*(n/vec3(iB.y,iB.z,iB.y)));vS=iA.w;if(mt.w>3.5&&mt.w<4.5)vC=col*iC;if(col.r<0.)vC=iC.brg*-col;
+ float c=cos(iB.x),s=sin(iB.x);mat3 R=mat3(c,0,-s,0,1,0,s,0,c);vL=p*vec3(iB.y,iB.z,iB.y);p=R*vL+iA.xyz;n=normalize(R*(n/vec3(iB.y,iB.z,iB.y)));vS=iA.w;if((mt.w>3.5&&mt.w<4.5)||(mt.w>15.5&&mt.w<17.5)||mt.w>18.5)vC=col*iC;if(col.r<0.)vC=iC.brg*-col;
 #endif
  vec4 w=modelMatrix*vec4(p,1.);vP=w.xyz;vN=mat3(modelMatrix)*n;
 #ifdef DEPTH
@@ -55,6 +55,16 @@ void main(){vec3 P=vP,E=uCam-P;float dist=length(E);vec3 V=E/dist,N=normalize(vN
  else if(p==10){vec4 a=tn(q,1.1);ro=clamp(ro+(a.r-.5)*.3,.08,1.);A*=.8+.35*a.b;}
  else if(p==12){vec4 a=tn(q,3.7),b=tn(q,.8);float r=smoothstep(.40,.66,a.r*.6+b.r*.4);A=mix(A,mix(vec3(.17,.065,.028),vec3(.30,.13,.05),b.r),r*.9);ro=mix(ro,.92,r);me*=1.-r;}
  else if(p==15){vec4 a=tn(q,.6);A*=.8+.35*a.r;ro=.95;}
+ else if(p==16||p==17){bool sx=abs(vLN.x)>abs(vLN.z);float hu=sx?vL.z:vL.x,hv=vL.y;vec4 a=tn(q,9.);A*=.86+.24*a.r;
+  if(abs(vLN.y)>.5){A*=.5+.3*a.b;ro=.95;}
+  else{vec2 cs=p==17?vec2(1.8,3.7):vec2(3.3,3.55),g=vec2(hu,hv)/cs+vec2(.5,0.),id=floor(g),f=fract(g),fw=fwidth(g);float sd=floor(vS*97.)+(sx?31.:0.)+(vLN.x+vLN.z>0.?7.:0.),h=h21(id+sd);
+   vec2 lo=p==17?vec2(.04,.09):vec2(.25,.20),hi=p==17?vec2(.96,.95):vec2(.75,.80);fw=max(fw,vec2(.01));vec2 w2=smoothstep(lo-fw,lo+fw,f)*(1.-smoothstep(hi-fw,hi+fw,f));float w=mix(w2.x*w2.y,(hi.x-lo.x)*(hi.y-lo.y),smoothstep(.35,.9,max(fw.x,fw.y)));w*=smoothstep(2.,4.2,hv);
+   if(p==16){A*=1.-.16*smoothstep(.10,.0,abs(fract(id.y/11.+vS)-.04))*(1.-w);float pi2=step(.5,fract(id.x*.5));A*=1.-.07*pi2;}
+   float fl=mix(.14,.44,h21(vec2(sd,3.)));float lit=mix(step(h,fl),fl,smoothstep(.5,1.4,max(fw.x,fw.y)));vec3 lc=mix(vec3(1.,.56,.22),vec3(.80,.86,1.),step(.86,h21(id*1.7+sd)));if(p==17)lc=mix(lc,vec3(.92,.94,1.),.5);
+   float fr=.05+.95*pow(1.-sat(dot(N,V)),5.);vec3 rf=pano(reflect(-V,N),p==17?0.:1.5)*fr*(p==17?1.5:1.)+uSunCol*farVis(P)*pow(max(dot(reflect(-V,N),uSun),0.),600.)*3.;A=mix(A,p==17?vec3(.035,.055,.065):vec3(.022,.028,.032),w);ro=.92;ex+=w*(lc*lit*uGlowK*(.08+.36*h21(id+sd+5.))+rf*(1.-.4*lit*uGlowK));
+   if(hv<4.2)ex+=lc*uGlowK*.22*step(.35,fract(hu/7.))*smoothstep(.6,1.,hv)*smoothstep(4.,3.4,hv);}}
+ else if(p==18){vec4 a=tn(q,38.),b=tn(q,7.);float st=fract(q.y*.09+a.r*1.4);A=mix(vec3(.80,.88,.93),vec3(.22,.55,.68),smoothstep(.45,.80,a.g*.7+(1.-abs(N.y))*.45)*.85);A=mix(A,vec3(.10,.36,.48),smoothstep(.09,.0,abs(st-.5))*.5);A=mix(A,vec3(.86,.90,.94),smoothstep(.35,.7,N.y));if(P.y<3.)A=mix(vec3(.12,.46,.55),A,smoothstep(.2,3.,P.y));N=normalize(N+(b.rgb-.5)*.35);ro=mix(.35,.85,smoothstep(.3,.7,N.y));}
+ else if(p==19){vec4 a=tn(q*vec3(1.,.35,1.),.9);A*=.55+.75*a.r;A*=.8+.35*fract(q.y*2.1);ro=.97;}
  float vis=farVis(P);if(dist<1400.)vis*=nearVis(P,normalize(vN)*(gl_FrontFacing?1.:-1.),gl_FragCoord.xy);
  vec3 c=surf(P,N,V,A,ro,me,ao,vis)+ex;
  if(p==7&&em<.01){float f=.04+.96*pow(1.-sat(dot(N,V)),5.);c=pano(reflect(-V,N),0.)*f+uSunCol*vis*pow(max(dot(reflect(-V,N),uSun),0.),900.)*8.;o=vec4(c,mix(.20,.92,f));return;}

@@ -11,10 +11,10 @@ const clamp=(x,a=0,b=1)=>x<a?a:x>b?b:x,lerp=(a,b,t)=>a+(b-a)*t;
 const smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a));return t*t*(3-2*t)};
 const damp=(a,b,k,dt)=>lerp(a,b,1-Math.exp(-k*dt));
 const rng=s=>()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
-const WORLD=20480,CELL=10,MAPN=2048;
+const WORLD=40960,CELL=10,MAPN=4096,HOLD=!!window.HOLD;
 const $=id=>document.getElementById(id);
 /* loading steps give the browser a moment to paint */
-let loadN=0;const step=async t=>{loadN++;$('loadt').textContent=t;$('bar').style.clipPath=`inset(0 ${Math.max(0,100-loadN*12.5)}% 0 0)`;await new Promise(r=>setTimeout(r,30))};
+let loadN=0;const step=async t=>{loadN++;$('loadt').textContent=t;$('bar').style.clipPath=`inset(0 ${Math.max(0,100-loadN*7.2)}% 0 0)`;await new Promise(r=>setTimeout(r,30))};
 await Promise.race([document.fonts.load('700 90px "Josefin Sans"'),new Promise(r=>setTimeout(r,2500))]).catch(()=>{});
 
 const canvas=$('gl');
@@ -30,7 +30,7 @@ const u=v=>({value:v});
 const G={uTime:u(0),uFrame:u(0),uCam:u(new V3),uSun:u(new V3(.5,.5,0)),uSunCol:u(new V3(8,7.5,7)),uSunHi:u(new V3(8,7.5,7)),
  uSkySun:u(new V3(.5,.5,0)),uMoon:u(new V3(0,1,0)),uNight:u(0),uFlash:u(0),uFlashP:u(new V3),uRain:u(0),
  tHeight:u(null),tNrm:u(null),tCeil:u(null),tCSh:u(null),uCSA:u(new V3(0,0,1/16000)),tPano:u(null),tNoise:u(null),tSky:u(null),
- tShel:u(null),tBio:u(null),tWx:u(null),tC3:u(null),
+ tShel:u(null),tBio:u(null),tBio2:u(null),tWx:u(null),tC3:u(null),
  uCl:u(new V4(1100,2100,.5,.035)),uCl2:u(new V4(.35,1,0,0)),
  uHaze:u(new V4(2.2e-5,700,.72,1)),uHazeCol:u(new V3(1,1,1)),
  tShA:u(null),uShA:u(new M4),tShB:u(null),uShB:u(new M4),uShOn:u(new V2(0,0)),
@@ -41,9 +41,9 @@ const HEAD=`precision highp float;precision highp int;precision highp sampler2D;
 #define TAU 6.2831853
 #define sat(x) clamp(x,0.,1.)
 uniform float uTime,uFrame,uNight,uFlash,uRain;uniform vec3 uCam,uSun,uSunCol,uSunHi,uSkySun,uMoon,uCSA,uHazeCol,uFlashP,uBeamP;
-uniform sampler2D tHeight,tNrm,tCeil,tCSh,tPano,tNoise,tSky,tShel,tBio,tWx,tShA,tShB;uniform sampler3D tC3;
+uniform sampler2D tHeight,tNrm,tCeil,tCSh,tPano,tNoise,tSky,tShel,tBio,tBio2,tWx,tShA,tShB;uniform sampler3D tC3;
 uniform vec4 uCl,uCl2,uHaze,uBeam;uniform mat4 uShA,uShB;uniform vec2 uShOn;
-vec2 wuv(vec2 p){return p/20480.+.5;}
+vec2 wuv(vec2 p){return p/40960.+.5;}
 float ign(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
 float h11(float n){return fract(sin(n*127.1)*43758.5453);}
 float h21(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
@@ -52,9 +52,9 @@ float vn3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
  return mix(mix(mix(h31(i),h31(i+vec3(1,0,0)),f.x),mix(h31(i+vec3(0,1,0)),h31(i+vec3(1,1,0)),f.x),f.y),
  mix(mix(h31(i+vec3(0,0,1)),h31(i+vec3(1,0,1)),f.x),mix(h31(i+vec3(0,1,1)),h31(i+vec3(1,1,1)),f.x),f.y),f.z);}
 /* smooth (B-spline) terrain height from four bilinear taps */
-float terr(vec2 p){vec2 q=wuv(p)*2048.-.5,i=floor(q),f=q-i;vec2 f2=f*f,f3=f2*f;
+float terr(vec2 p){vec2 q=wuv(p)*4096.-.5,i=floor(q),f=q-i;vec2 f2=f*f,f3=f2*f;
  vec2 w0=(1.-3.*f+3.*f2-f3)/6.,w1=(4.-6.*f2+3.*f3)/6.,w2=(1.+3.*f+3.*f2-3.*f3)/6.,w3=f3/6.;
- vec2 a=w0+w1,b=w2+w3;vec2 c=(i-.5+w1/a)/2048.,d=(i+1.5+w3/b)/2048.;
+ vec2 a=w0+w1,b=w2+w3;vec2 c=(i-.5+w1/a)/4096.,d=(i+1.5+w3/b)/4096.;
  return a.y*(a.x*textureLod(tHeight,c,0.).r+b.x*textureLod(tHeight,vec2(d.x,c.y),0.).r)
   +b.y*(a.x*textureLod(tHeight,vec2(c.x,d.y),0.).r+b.x*textureLod(tHeight,d,0.).r);}
 vec2 dirUv(vec3 d){return vec2(atan(d.z,d.x)/TAU+.5,acos(clamp(d.y,-1.,1.))/PI);}
