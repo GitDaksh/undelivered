@@ -30,10 +30,11 @@ float cloudD(vec3 p,bool fine){float h=(p.y-uCl.x)/(uCl.y-uCl.x);if(h<=-.02||h>=
  if(fine){vec3 e=textureLod(tC3,q/255.+vec3(0,uTime*.0016,0),0.).gba;float k=mix(e.y,1.-e.y,sat(h*3.));d-=((1.-k)*.55+(1.-e.z)*.22)*uCl2.x*(1.-d*.6);if(d>0.&&gT<9000.){vec3 e2=textureLod(tC3,q/88.+vec3(.17,uTime*.0024,.4),0.).gba;float k2=mix(e2.y,1.-e2.y,sat(h*2.2));d-=((1.-k2)*.24+(1.-e2.z)*.11)*uCl2.x*(1.-d*.8);}return sat(d*5.2);}
  return sat(d*3.4);}
 float cloudLight(vec3 p,vec3 l,float k){float s=0.,t=0.;float dt=38.;for(int i=0;i<5;i++){t+=dt;s+=cloudD(p+l*(t-dt*.5),false)*dt;dt*=1.72;}return s*uCl.w*k;}
-vec3 cloudShade(vec3 p,float c,float d,vec3 l,vec3 skyA,vec3 gndA){float h=sat((p.y-uCl.x)/(uCl.y-uCl.x));float od=cloudLight(p,l,1.);
+vec3 cloudShadeO(vec3 p,float c,float d,vec3 skyA,vec3 gndA,float od){float h=sat((p.y-uCl.x)/(uCl.y-uCl.x));
  float a=exp(-od)*(hg(c,.78)*.62+hg(c,-.18)*.38)+exp(-od*.30)*.42*hg(c,.42)+exp(-od*.085)*.20*(1./(4.*PI))*1.6;
  float pw=1.-.55*exp(-d*6.-od*.6);vec3 s=uSunHi*a*pw*3.25;vec3 am=mix(gndA,skyA,.35+.65*h)*(.42+.62*h)*(1.-.30*d);if(uClType<.5){float th=textureLod(tWx,(p.xz+uCl2.zw)/3300.+.13,0.).r,t2=textureLod(tWx,(p.xz+uCl2.zw)/9100.+.61,0.).a;am*=mix(1.,.34+1.15*smoothstep(.30,.72,th*.55+t2*.45),overc());}
  vec3 r=s+am;if(uFlash>.001){vec3 q=uFlashP-p;r+=vec3(.6,.72,1.)*uFlash*6./(1.+dot(q,q)*1.2e-6);}return r;}
+vec3 cloudShade(vec3 p,float c,float d,vec3 l,vec3 skyA,vec3 gndA){return cloudShadeO(p,c,d,skyA,gndA,cloudLight(p,l,1.));}
 `;
 const uClType=u(1);
 let cshA=RT(384,384),cshB=RT(384,384);G.tCSh.value=cshA.texture;
@@ -63,9 +64,9 @@ void main(){vec2 q=gl_FragCoord.xy/uRes;float z=texture(tDepth,q).r;vec3 p=rel(q
  /* clouds */
  float T=1.;vec3 S=vec3(0);float dc=0.,wc=0.;
  {float a=(uCl.x-ro.y)/rd.y,b=(uCl.y-ro.y)/rd.y;float t0=max(0.,min(a,b)),t1=max(a,b);if(ro.y>uCl.x&&ro.y<uCl.y)t0=0.;t1=min(min(t1,ts),t0+16000.);if(t0>42000.)t1=t0;
-  if(t1>t0+1.){int N=int(uSteps);float len=t1-t0;float prev=0.;float zero=0.;
+  if(t1>t0+1.){int N=int(uSteps);float len=t1-t0;float od=-1.;bool fresh=false;
    for(int i=0;i<N;i++){float f=(float(i)+jit)/float(N);float s=len*pow(f,1.45);float ds=len*(pow((float(i)+1.)/float(N),1.45)-pow(float(i)/float(N),1.45));vec3 x=ro+rd*(t0+s);
-    gT=t0+s;float k=cloudD(x,gT<26000.);if(k>.004){float e=exp(-k*uCl.w*ds);vec3 l=cloudShade(x,cc,k,uSun,zen,hzc*.45);float w=T*(1.-e);S+=w*l;dc+=w*(t0+s);wc+=w;T*=e;if(T<.012){T=0.;break;}}}
+    gT=t0+s;float k=cloudD(x,gT<26000.);if(k>.004){float e=exp(-k*uCl.w*ds);if(!fresh)od=cloudLight(x,uSun,1.);fresh=!fresh;vec3 l=cloudShadeO(x,cc,k,zen,hzc*.45,od);float w=T*(1.-e);S+=w*l;dc+=w*(t0+s);wc+=w;T*=e;if(T<.012){T=0.;break;}}else fresh=false;}
    if(wc>0.)dc/=wc;}}
  if(wc<=0.)dc=ts;
  /* haze */

@@ -1,6 +1,6 @@
 await step('Filling the sea');
 /* ===================== SEA: a wave spectrum summed into three tiling sheets ===================== */
-const NW=44,CAS=[{L:760,lo:3,hi:17,n:NW},{L:118,lo:3,hi:19,n:NW},{L:15.7,lo:3,hi:24,n:NW}];
+const WVN=128,NW=44,CAS=[{L:760,lo:3,hi:17,n:NW},{L:118,lo:3,hi:19,n:NW},{L:15.7,lo:3,hi:24,n:NW}];
 const f1=x=>x.toFixed(3);
 const seaU={uAmp:u(new V3(1,1,1)),uChop:u(1.15)};
 {const r=rng(9117),wind=0.6;
@@ -10,11 +10,11 @@ const seaU={uAmp:u(new V3(1,1,1)),uChop:u(1.15)};
    const pk=TAU/(ci==0?150:1e9);const amp=Math.pow(k,-1.55)*(ci==0?Math.exp(-1.1*Math.pow(pk/k,2)):1)*(.6+.8*r());
    c.w.push({nx,nz,kx,kz,k,om:Math.sqrt(9.81*k),amp,ph:r()*TAU});s2+=amp*amp*k*k*.5}
   const target=[.0036,.0085,.0125][ci];const g=Math.sqrt(target/s2);c.w.forEach(w=>w.amp*=g);
-  c.rt=RT(256,256,{rep:1,mip:1,x:{count:2}});c.rt.textures[1].anisotropy=ANISO;c.a={texture:c.rt.textures[0]};c.b={texture:c.rt.textures[1]};
+  c.rt=RT(WVN,WVN,{rep:1,mip:1,x:{count:2}});c.rt.textures[1].anisotropy=ANISO;c.a={texture:c.rt.textures[0]};c.b={texture:c.rt.textures[1]};
   c.uw=c.w.map(w=>new V4(w.nx,w.nz,w.amp,0));
  })}
 const WAVE=`uniform vec4 uW[${NW}];uniform float uL;`;
-const wavePass=pass(WAVE+`layout(location=0)out vec4 o;layout(location=1)out vec4 o1;void main(){vec2 p=gl_FragCoord.xy/256.;vec3 d=vec3(0);vec2 g=vec2(0);float jx=0.,jz=0.,jq=0.;
+const wavePass=pass(WAVE+`layout(location=0)out vec4 o;layout(location=1)out vec4 o1;void main(){vec2 p=gl_FragCoord.xy/${WVN}.;vec3 d=vec3(0);vec2 g=vec2(0);float jx=0.,jz=0.,jq=0.;
  for(int i=0;i<${NW};i++){vec4 w=uW[i];vec2 k=w.xy*TAU/uL;float K=1./length(k),t=dot(w.xy,p)*TAU+w.w,c=cos(t),s=sin(t);d.y+=w.z*c;d.xz-=k*K*w.z*s;vec2 q=k*k*K*w.z*c;jx+=q.x;jz+=q.y;jq+=k.x*k.y*K*w.z*c;g-=k*w.z*s;}
  o=vec4(d,(1.-1.3*jx)*(1.-1.3*jz)-1.69*jq*jq);o1=vec4(g,dot(g,g),1);}`,{uW:u([]),uL:u(1)});
 function updateWaves(t){for(const c of CAS){c.w.forEach((w,i)=>{c.uw[i].w=(w.ph-w.om*t)%TAU});wavePass.u.uW.value=c.uw;wavePass.u.uL.value=c.L;wavePass.run(c.rt)}}
@@ -52,12 +52,12 @@ void main(){vec3 P=vP;vec3 E=uCam-P;float dist=length(E);vec3 V=E/dist;vec2 q=vQ
  float rg=sqrt(s2);nv=min(nv,1.);float F=.02+.98*pow(1.-nv,5.*exp(-2.69*rg))/(1.+22.7*pow(rg,1.5));
  vec3 R=reflect(-V,N);R.y=abs(R.y)+rg*.12;R=normalize(R);vec3 rf=pano(R,clamp(log2(1.+rg*26.),0.,6.));
  /* dark hills mirrored in calm water */
- if(dist<5200.&&sh<.985){float hit=0.;float t=18.;vec3 rr=normalize(vec3(R.x,max(R.y,.012),R.z));for(int i=0;i<9;i++){vec3 k=P+rr*t;float hh=textureLod(tHeight,wuv(k.xz),0.).r-uLvl;float e=hh-rr.y*t;hit=max(hit,smoothstep(-2.,14.,e));t*=1.85;}
+ if(dist<5200.&&sh<.985&&F>.032){float hit=0.;float t=18.;vec3 rr=normalize(vec3(R.x,max(R.y,.012),R.z));for(int i=0;i<9;i++){vec3 k=P+rr*t;float hh=textureLod(tHeight,wuv(k.xz),0.).r-uLvl;float e=hh-rr.y*t;hit=max(hit,smoothstep(-2.,14.,e));t*=1.85;}
   if(hit>0.){vec3 hc=(amb(vec3(0,1,0))*.9+uSunCol*max(uSun.y,.05)*.16)*vec3(.075,.085,.055)*2.2;rf=mix(rf,hc,hit*.72*smoothstep(5200.,2500.,dist)*(1.-sat(rg*2.2)*.5));}}
  /* mirror whatever is on screen: planes, piers, boats, houses */
- if(dist<520.){vec3 r0=P-uCam,rs=normalize(vec3(R.x,max(R.y,.015),R.z));float t=.35,pv=0.,jt=ign(gl_FragCoord.xy+mod(uFrame,64.)*5.588);bool hit=false;vec2 hu=vec2(0);float hs=0.;
-  for(int i=0;i<17;i++){float st=t*(1.+jt*.30);vec4 c=uVPc*vec4(r0+rs*st,1.);if(c.w<1.)break;vec2 q2=c.xy/c.w*.5+.5;if(q2.x<0.||q2.x>1.||q2.y<0.||q2.y>1.)break;float dz=c.w-textureLod(tOp,q2,0.).a;
-   if(dz>0.&&dz<.8+st*.26){hs=st;float a=pv,b=st;for(int k=0;k<4;k++){float m=(a+b)*.5;vec4 e=uVPc*vec4(r0+rs*m,1.);if(e.w>textureLod(tOp,e.xy/e.w*.5+.5,0.).a)b=m;else a=m;}vec4 e=uVPc*vec4(r0+rs*b,1.);hu=e.xy/e.w*.5+.5;hit=true;break;}pv=st;t=t*1.36+.22;}
+ if(dist<520.&&F>.027){vec3 r0=P-uCam,rs=normalize(vec3(R.x,max(R.y,.015),R.z));float t=.35,pv=0.,jt=ign(gl_FragCoord.xy+mod(uFrame,64.)*5.588);bool hit=false;vec2 hu=vec2(0);float hs=0.;
+  for(int i=0;i<13;i++){float st=t*(1.+jt*.42);vec4 c=uVPc*vec4(r0+rs*st,1.);if(c.w<1.)break;vec2 q2=c.xy/c.w*.5+.5;if(q2.x<0.||q2.x>1.||q2.y<0.||q2.y>1.)break;float dz=c.w-textureLod(tOp,q2,0.).a;
+   if(dz>0.&&dz<.8+st*.34){hs=st;float a=pv,b=st;for(int k=0;k<4;k++){float m=(a+b)*.5;vec4 e=uVPc*vec4(r0+rs*m,1.);if(e.w>textureLod(tOp,e.xy/e.w*.5+.5,0.).a)b=m;else a=m;}vec4 e=uVPc*vec4(r0+rs*b,1.);hu=e.xy/e.w*.5+.5;hit=true;break;}pv=st;t=t*1.54+.26;}
   if(hit){vec2 ed=smoothstep(vec2(0.),vec2(.05),hu)*smoothstep(vec2(1.),vec2(.95),hu);rf=mix(rf,textureLod(tOp,hu,0.).rgb,ed.x*ed.y*smoothstep(520.,300.,dist)*exp(-hs*.0075));}}
  /* sun glitter from the slope statistics */
  vec3 H=normalize(uSun+V);float hn=max(dot(H,N),.001);float tn=(1.-hn*hn)/(hn*hn);float D=exp(-tn/(s2*2.))/(PI*2.*s2*hn*hn*hn*hn);float fh=.02+.98*pow(1.-clamp(dot(uSun,H),0.,1.),5.);

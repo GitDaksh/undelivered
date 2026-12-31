@@ -42,7 +42,7 @@ void main(){vec3 p=position,n=normal;vS=0.;vC=col;vL=position;vLN=normal;vM=mt;
 #endif
 }`;
 const SOL_FS=LIGHT+STRATA+`in vec3 vP,vN,vL,vC,vLN;in vec4 vM;in float vS;out vec4 o;uniform float uGlowK;uniform vec3 uP1,uP2,uP3;
-vec4 tn(vec3 p,float s){vec3 w=pow(abs(normalize(vLN)),vec3(4.));w/=w.x+w.y+w.z;return texture(tNoise,p.zy/s)*w.x+texture(tNoise,p.xz/s)*w.y+texture(tNoise,p.xy/s)*w.z;}
+vec4 tn(vec3 p,float s){vec3 w=vLN*vLN;w*=w;w/=w.x+w.y+w.z;w=max(w-.04,0.);w/=w.x+w.y+w.z;vec4 r=vec4(0);if(w.x>0.)r+=texture(tNoise,p.zy/s)*w.x;if(w.y>0.)r+=texture(tNoise,p.xz/s)*w.y;if(w.z>0.)r+=texture(tNoise,p.xy/s)*w.z;return r;}
 void main(){vec3 P=vP,E=uCam-P;float dist=length(E);vec3 V=E/dist,N=normalize(vN);if(!gl_FrontFacing)N=-N;vec3 A=vC;float ro=vM.x,me=vM.y,em=vM.z;int p=int(vM.w+.5);vec3 q=vL+vS*13.7;float ao=1.;float nr=smoothstep(260.,30.,dist);vec3 ex=vec3(0);
  if(A.r<-1.5){A=A.r>-2.5?uP1:A.r>-3.5?uP2:uP3;}else if(A.r<0.)A=vec3(.60,.61,.62);
  if(p==1||p==2){vec4 a=tn(q,2.3),b=tn(q,.31);float wear=smoothstep(.60,.80,a.r*.55+b.r*.55);A*=.86+.26*a.r;A=mix(A,A*vec3(.72,.66,.58),smoothstep(.45,.85,a.g)*.35);
