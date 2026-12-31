@@ -33,7 +33,7 @@ const G={uTime:u(0),uFrame:u(0),uCam:u(new V3),uSun:u(new V3(.5,.5,0)),uSunCol:u
  tShel:u(null),tBio:u(null),tBio2:u(null),tWx:u(null),tC3:u(null),
  uCl:u(new V4(1100,2100,.5,.035)),uCl2:u(new V4(.35,1,0,0)),
  uHaze:u(new V4(2.2e-5,700,.72,1)),uHazeCol:u(new V3(1,1,1)),
- tShA:u(null),uShA:u(new M4),tShB:u(null),uShB:u(new M4),uShOn:u(new V2(0,0)),
+ tShA:u(null),uShA:u(new M4),tShB:u(null),uShB:u(new M4),tShC:u(null),uShC:u(new M4),uShOn:u(new V3(0,0,0)),
  uBeam:u(new V4(0,0,0,0)),uBeamP:u(new V3)};
 
 const HEAD=`precision highp float;precision highp int;precision highp sampler2D;precision highp sampler3D;
@@ -41,8 +41,8 @@ const HEAD=`precision highp float;precision highp int;precision highp sampler2D;
 #define TAU 6.2831853
 #define sat(x) clamp(x,0.,1.)
 uniform float uTime,uFrame,uNight,uFlash,uRain;uniform vec3 uCam,uSun,uSunCol,uSunHi,uSkySun,uMoon,uCSA,uHazeCol,uFlashP,uBeamP;
-uniform sampler2D tHeight,tNrm,tCeil,tCSh,tPano,tNoise,tSky,tShel,tBio,tBio2,tWx,tShA,tShB;uniform sampler3D tC3;
-uniform vec4 uCl,uCl2,uHaze,uBeam;uniform mat4 uShA,uShB;uniform vec2 uShOn;
+uniform sampler2D tHeight,tNrm,tCeil,tCSh,tPano,tNoise,tSky,tShel,tBio,tBio2,tWx,tShA,tShB,tShC;uniform sampler3D tC3;
+uniform vec4 uCl,uCl2,uHaze,uBeam;uniform mat4 uShA,uShB,uShC;uniform vec3 uShOn;
 vec2 wuv(vec2 p){return p/40960.+.5;}
 bool badf(float x){return (floatBitsToUint(x)&0x7f800000u)==0x7f800000u;}bool bad3(vec3 c){return badf(c.r)||badf(c.g)||badf(c.b);}
 float ign(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
@@ -74,7 +74,8 @@ float shTap(sampler2D t,vec3 c,float r,vec2 px){float s=0.,a=ign(px+mod(uFrame,1
  for(int i=0;i<5;i++){s+=step(c.z,textureLod(t,c.xy+d*sqrt((float(i)+.5)*.2),0.).r);d=vec2(-.7373688*d.x-.6754903*d.y,.6754903*d.x-.7373688*d.y);}return s*.2;}
 float nearVis(vec3 p,vec3 n,vec2 px){float v=1.;
  if(uShOn.x>.5){vec4 q=uShA*vec4(p+n*.035,1.);vec3 c=q.xyz*.5+.5;if(all(greaterThan(c,vec3(.01)))&&all(lessThan(c,vec3(.99))))v=shTap(tShA,c-vec3(0,0,.0011),.0018,px);}
- if(uShOn.y>.5){vec4 q=uShB*vec4(p+n*.45,1.);vec3 c=q.xyz*.5+.5;vec2 e=abs(c.xy-.5);float k=smoothstep(.5,.44,max(e.x,e.y));if(k>0.&&c.z<1.)v*=mix(1.,shTap(tShB,c-vec3(0,0,.0011),.0011,px),k);}
+ float k=0.;if(uShOn.y>.5){vec4 q=uShB*vec4(p+n*.45,1.);vec3 c=q.xyz*.5+.5;vec2 e=abs(c.xy-.5);k=c.z<1.?smoothstep(.5,.44,max(e.x,e.y)):0.;if(k>0.)v*=mix(1.,shTap(tShB,c-vec3(0,0,.0011),.0011,px),k);}
+ /* further out: woods, streets and towers over the next kilometre */if(k<1.&&uShOn.z>.5){vec4 q=uShC*vec4(p+n*1.4+uSun*.8,1.);vec3 c=q.xyz*.5+.5;vec2 e=abs(c.xy-.5);float f=c.z<1.?smoothstep(.5,.43,max(e.x,e.y))*(1.-k):0.;if(f>0.)v*=mix(1.,shTap(tShC,c-vec3(0,0,.0005),.0008,px),f);}
  return v;}
 vec3 amb(vec3 n){vec3 a=pano(n,6.2);return mix(vec3(dot(a,vec3(.30,.50,.20))),a,.60)*(1.28+uNight*1.9);}
 /* one physically based surface used by everything solid */

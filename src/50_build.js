@@ -70,7 +70,7 @@ void main(){vec3 P=vP,E=uCam-P;float dist=length(E);vec3 V=E/dist,N=normalize(vN
    if(hv<4.2)ex+=lc*uGlowK*.22*step(.35,fract(hu/7.))*smoothstep(.6,1.,hv)*smoothstep(4.,3.4,hv);}}
  else if(p==18){vec4 a=tn(q,38.),b=tn(q,7.);float st=fract(q.y*.09+a.r*1.4);A=mix(vec3(.80,.88,.93),vec3(.22,.55,.68),smoothstep(.45,.80,a.g*.7+(1.-abs(N.y))*.45)*.85);A=mix(A,vec3(.10,.36,.48),smoothstep(.09,.0,abs(st-.5))*.5);A=mix(A,vec3(.86,.90,.94),smoothstep(.35,.7,N.y));if(P.y<3.)A=mix(vec3(.12,.46,.55),A,smoothstep(.2,3.,P.y));N=normalize(N+(b.rgb-.5)*.35);ro=mix(.35,.85,smoothstep(.3,.7,N.y));}
  else if(p==19){vec4 a=tn(q*vec3(1.,.35,1.),.9);A*=.55+.75*a.r;A*=.8+.35*fract(q.y*2.1);ro=.97;}
- float vis=farVis(P);{vec3 gn=normalize(vN)*(gl_FrontFacing?1.:-1.);if(dist<1400.&&vis>.01&&dot(gn,uSun)>-.25)vis*=nearVis(P,gn,gl_FragCoord.xy);}
+ float vis=farVis(P);{vec3 gn=normalize(vN)*(gl_FrontFacing?1.:-1.);if(dist<2000.&&vis>.01&&dot(gn,uSun)>-.25)vis*=nearVis(P,gn,gl_FragCoord.xy);}
  vec3 c=surf(P,N,V,A,ro,me,ao,vis)+ex;if(p==22)c+=A*uSunCol*farVis(P)*max(-dot(N,uSun),0.)*.21;
  if(p==7&&em<.01){float f=.04+.96*pow(1.-sat(dot(N,V)),5.);c=pano(reflect(-V,N),0.)*f+uSunCol*vis*pow(max(dot(reflect(-V,N),uSun),0.),900.)*8.;o=vec4(c,mix(.20,.92,f));return;}
 #ifdef PLANE

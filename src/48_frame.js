@@ -2,7 +2,7 @@
 /* scene: everything solid. scene2: water and see-through things, drawn second so water can mirror the first */
 const scene=new THREE.Scene(),scene2=new THREE.Scene();scene.add(land,skyMesh);scene2.add(sea,...LAKES.map(l=>l.m));
 const cam=new THREE.PerspectiveCamera(56,1,1.4,62000);
-const Q={scale:.70,volDiv:3,steps:44,trees:1,cap:2.75e6};
+const Q={scale:.70,volDiv:2.5,steps:34,trees:1,cap:2.75e6};
 let W=0,H=0,OW=0,OH=0,sceneRT,opRT,hdrRT,taaA,taaB,histOk=0;const PV=new M4,IVP=new M4,VP=new M4,VPu=new M4,IVPu=new M4,PVu=new M4,P0=new M4,pCam=new V3,pPl=new M4;
 let blo=[];const lumRT=RT(64,64,{mip:1});let expA=RT(1,1,{x:{type:THREE.FloatType,minFilter:NEA,magFilter:NEA}}),expB=expA.clone();{const p=pass(`out vec4 o;void main(){o=vec4(-1.5,1.,0.,1.);}`);p.run(expA);p.run(expB)}
 /* OW x OH is what reaches the screen, W x H is what gets drawn each frame; the frames add up to the full picture */
@@ -38,7 +38,7 @@ void main(){vec2 r=vec2(textureSize(t,0)),q=gl_FragCoord.xy*uS/r,e=uS*.5/r;vec3 
 const upPass=pass(`uniform sampler2D t,tL;uniform float uK;out vec4 o;void main(){vec2 r=vec2(textureSize(tL,0)),q=gl_FragCoord.xy/r,e=1./vec2(textureSize(t,0));vec3 c=texture(t,q).rgb*4.;c+=(texture(t,q+e*vec2(1,0)).rgb+texture(t,q-e*vec2(1,0)).rgb+texture(t,q+e*vec2(0,1)).rgb+texture(t,q-e*vec2(0,1)).rgb)*2.;c+=texture(t,q+e).rgb+texture(t,q-e).rgb+texture(t,q+e*vec2(1,-1)).rgb+texture(t,q-e*vec2(1,-1)).rgb;o=vec4(mix(texture(tL,q).rgb,c/16.,uK),1);}`,{t:u(null),tL:u(null),uK:u(.62)});
 const lumPass=pass(`uniform sampler2D t;out vec4 o;void main(){vec2 q=gl_FragCoord.xy/64.;vec3 c=texture(t,q).rgb;float l=dot(c,vec3(.2126,.7152,.0722));float w=exp(-dot(q-.5,q-.5)*3.);o=vec4(log(max(l,1e-5))*w,w,0,1);}`,{t:u(null)});
 const expPass=pass(`uniform sampler2D t,tP;uniform float uK,uExp,uAd;out vec4 o;void main(){vec4 a=textureLod(t,vec2(.5),6.);float l=a.r/max(a.g,1e-4);float p=texture(tP,vec2(.5)).r;if(badf(l)||abs(l)>30.)l=-1.;if(badf(p)||abs(p)>30.)p=l;p=mix(p,l,uK);o=vec4(p,clamp(uExp*pow(.18/max(exp(p),3e-4),uAd),1e-4,1e4),0,1);}`,{t:u(null),tP:u(null),uK:u(1),uExp:u(1),uAd:u(.72)});
-const gradeU={t:u(null),tB:u(null),tE:u(null),uExp:u(1),uAd:u(.72),uBloom:u(.07),uTintS:u(new V3(1,1,1)),uTintH:u(new V3(1,1,1)),uSat:u(1.08),uCon:u(1.05),uVig:u(.32),uFade:u(0),uGrain:u(.018),uWetL:u(0),uAsp:u(1),uSharp:u(.13),tDp:u(null),uBm:u(new THREE.Vector4()),uBp:u(new THREE.Vector4())};
+const gradeU={t:u(null),tB:u(null),tE:u(null),uExp:u(1),uAd:u(.72),uBloom:u(.07),uTintS:u(new V3(1,1,1)),uTintH:u(new V3(1,1,1)),uSat:u(1.08),uCon:u(1.05),uVig:u(.32),uFade:u(0),uGrain:u(.018),uWetL:u(0),uAsp:u(1),uSharp:u(.17),tDp:u(null),uBm:u(new THREE.Vector4()),uBp:u(new THREE.Vector4())};
 const gradePass=pass(`uniform sampler2D t,tB,tE;uniform float uExp,uAd,uBloom,uSat,uCon,uVig,uFade,uGrain,uWetL,uAsp,uSharp;uniform vec3 uTintS,uTintH;uniform sampler2D tDp;uniform vec4 uBm,uBp;out vec4 o;
 vec3 agx(vec3 v){v=mat3(.842479062253094,.0423282422610123,.0423756549057051,.0784335999999992,.878468636469772,.0784336,.0792237451477643,.0791661274605434,.879142973793104)*v;
  v=clamp(log2(max(v,1e-10)),-12.47393,4.026069);v=(v+12.47393)/16.5;vec3 a=v*v,b=a*a;v=15.5*b*a-40.14*b*v+31.96*b-6.868*a*v+.4298*a+.1191*v-.00232;
@@ -72,7 +72,7 @@ function renderFrame(dt,first){
  updateWaves(G.uTime.value);
  const k=G.uSun.value;const key=Math.round(k.x*170)*1e6+Math.round(k.y*170)*1e3+Math.round(k.z*170);if(key!==ceilKey||first){ceilKey=key;ceilPass.run(ceilRT)}
  cloudShadow(jump);paintPano(jump);landU.uPix.value=2*Math.tan(cam.fov*DEG/2)/H;
- hooks.shadow&&hooks.shadow();
+ hooks.shadow&&hooks.shadow(jump);
  sea.material.uniforms.uCen.value.set(cam.position.x,cam.position.z);updateLand(cam);for(const L of LAKES)L.m.visible=cam.position.distanceTo(_s.set(L.x,L.y,L.z))<9000&&cam.position.y>L.y-20;
  /* camera matrices relative to the eye, once clean and once shifted by a fraction of a pixel */
  const rot=m=>{m.copy(cam.matrixWorldInverse);m.elements[12]=m.elements[13]=m.elements[14]=0;return m};P0.copy(cam.projectionMatrix);rot(VPu).premultiply(P0);IVPu.copy(VPu).invert();

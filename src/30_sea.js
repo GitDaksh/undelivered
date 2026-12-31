@@ -47,7 +47,7 @@ void main(){vec3 P=vP;vec3 E=uCam-P;float dist=length(E);vec3 V=E/dist;vec2 q=vQ
  float v0=max(0.,b0.z-dot(b0.xy,b0.xy)*k0*k0)*a0*a0,v1=max(0.,(b1.z+b1b.z)*.52-dot(b1.xy+b1b.xy,b1.xy+b1b.xy)*.52*k1*k1)*a1*a1,v2=max(0.,(b2.z+b2b.z)*.49-dot(b2.xy+b2b.xy,b2.xy+b2b.xy)*.49*k2*k2)*a2*a2,v3=max(0.,b3.z*(1.-k3*k3))*a2*a2*.38;
  float s2=v0+v1+v2+v3+.0010+.0030*gust*uAmp.z*smoothstep(30.,300.,dist);
  vec3 N=normalize(vec3(-g.x,1.,-g.y));float nv=dot(N,V);if(nv<.02){N=normalize(N+V*(.02-nv));nv=.02;}
- float vis=farVis(P+vec3(0,1.,0));if(vis>.01&&dist<420.&&(uShOn.x>.5||uShOn.y>.5))vis*=nearVis(P,vec3(0,1,0),gl_FragCoord.xy);
+ float vis=farVis(P+vec3(0,1.,0));if(vis>.01&&dist<900.&&uShOn.x+uShOn.y+uShOn.z>.5)vis*=nearVis(P,vec3(0,1,0),gl_FragCoord.xy);
  /* reflection */
  float rg=sqrt(s2);nv=min(nv,1.);float F=.02+.98*pow(1.-nv,5.*exp(-2.69*rg))/(1.+22.7*pow(rg,1.5));
  vec3 R=reflect(-V,N);R.y=abs(R.y)+rg*.12;R=normalize(R);vec3 rf=pano(R,clamp(log2(1.+rg*26.),0.,6.));

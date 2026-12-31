@@ -125,7 +125,7 @@ void main(){vec3 P=vP;vec3 E=uCam-P;float dist=length(E);vec3 V=E/dist;
  if(fm>.01){vec2 ce=vec2(.012,0.);float cb=(texture(tNoise,P.xz/58.+ce).g-texture(tNoise,P.xz/58.-ce).g),cbb=(texture(tNoise,P.xz/58.+ce.yx).g-texture(tNoise,P.xz/58.-ce.yx).g);dn=mix(dn,vec3(-cb,0.,-cbb)*2.4,fm*(1.-rm*.7)*(.35+.65*ff));}
  N=normalize(N+dn);
  float wet=smoothstep(1.7,.25,P.y+(n3.r-.5)*.8)*step(-3.,P.y);A*=1.-.52*wet;ro=mix(ro,.34,wet*.8);ro=mix(ro,.62,uRain*.7);A*=1.-uRain*.28;
- float vis=farVis(P+vec3(0,.6,0));if(dist<1400.&&vis>.01&&dot(N,uSun)>0.)vis*=nearVis(P,N,gl_FragCoord.xy);
+ float vis=farVis(P+vec3(0,.6,0));if(dist<2000.&&vis>.01&&dot(N,uSun)>0.)vis*=nearVis(P,N,gl_FragCoord.xy);
  vec3 c=surf(P,N,V,A,ro,0.,ao*mix(1.,.72,fm),vis);
 
  c+=em*(.25+.75*(1.-sm));o=vec4(c,1);}`;
