@@ -89,7 +89,7 @@ vec3 surf(vec3 P,vec3 N,vec3 V,vec3 alb,float ro,float me,float ao,float vis){
  float so=sat(pow(max(nv+ao,0.),exp2(-16.*ro-1.))-1.+ao);
  vec3 am=amb(N);c+=dif*am*ao;/* rough things mirror nothing you could make out */c+=(ro>.8?am*.74:pano(R,ro*6.5))*(Fr*(1.-ro*.45))*so;
  /* bounce from the sunlit ground or sea */
- c+=dif*uSunCol*(max(uSun.y,0.)*.8+.06)*vec3(.100,.084,.060)*sat(.5-N.y*.5)*ao;
+ c+=dif*uSunCol*(max(uSun.y,0.)*.8+.06)*vec3(.100,.084,.060)*sat(.5-N.y*.5)*ao;/* and what every sunlit thing around throws back into the shade */c+=dif*uSunCol*max(uSun.y,0.)*vec3(.0235,.0205,.0165)*ao;
  /* lamplight in the nearest town after dark */if(uTG.w>.001){vec2 q=P.xz-uTG.xy;float g=uTG.w*exp(-dot(q,q)/(uTG.z*uTG.z));c+=dif*vec3(1.,.55,.24)*g*exp(-max(P.y-9.,0.)/16.)*(.75+.25*N.y)*ao;}
  if(uFlash>.001){vec3 l=normalize(uFlashP-P);c+=dif*vec3(.75,.85,1.)*uFlash*(max(dot(N,l),0.)*.8+.12);}
  return c;}
