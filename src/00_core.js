@@ -115,10 +115,15 @@ const noiseRT=RT(512,512,{mip:1,rep:1,aniso:1,x:{type:THREE.UnsignedByteType}});
 pass(NOISE+`out vec4 o;void main(){vec2 p=gl_FragCoord.xy/512.;o=vec4(sat(pf(p*6.,6.,6)*.75+.5),sat(wf(p*9.,9.,3)*1.05),sat(pf(p*48.,48.,3)*.8+.5),sat(rf(p*7.+pt(p*5.,5.)*.0,7.,6)*.95));}`).run(noiseRT);
 G.tNoise.value=noiseRT.texture;
 /* detail sheets: xy = normal, z = height, w = colour variation */
-const detailSheet=(n,hexpr,k)=>{const a=RT(n,n,{rep:1}),b=RT(n,n,{mip:1,rep:1,aniso:1,x:{type:THREE.UnsignedByteType}});
- pass(NOISE+`out vec4 o;void main(){vec2 p=gl_FragCoord.xy/${n}.;float h,v;${hexpr}o=vec4(h,v,0,1);}`).run(a);
+const detailSheet=(n,hexpr,k,pre='')=>{const a=RT(n,n,{rep:1}),b=RT(n,n,{mip:1,rep:1,aniso:1,x:{type:THREE.UnsignedByteType}});
+ pass(NOISE+pre+`out vec4 o;void main(){vec2 p=gl_FragCoord.xy/${n}.;float h,v;${hexpr}o=vec4(h,v,0,1);}`).run(a);
  pass(`uniform sampler2D t;out vec4 o;void main(){vec2 p=gl_FragCoord.xy/${n}.,e=vec2(1./${n}.,0);vec2 c=texture(t,p).rg;
   float x=texture(t,p+e).r-texture(t,p-e).r,y=texture(t,p+e.yx).r-texture(t,p-e.yx).r;vec3 N=normalize(vec3(-x*${k.toFixed(1)},-y*${k.toFixed(1)},1.));o=vec4(N.xy*.5+.5,sat(c.r),sat(c.g));}`,{t:u(a.texture)}).run(b);a.dispose();return b.texture};
-const tRock=detailSheet(1024,`vec2 w=vec2(pf(p*4.,4.,4),pf(p*4.+7.,4.,4));vec2 q=p*5.+w*.0;float c=wt(q*2.,10.);float r=rf(p*5.,5.,7);float f=pf(p*12.,12.,5);
- float cr=smoothstep(.0,.16,abs(pt(p*9.,9.)+.35*pt(p*27.,27.)));h=.25+.42*r+.22*(c)+.25*f;h*=mix(.72,1.,cr);v=.5+.6*pf(p*7.,7.,6)-.25*(1.-cr);`,9.);
+const tRock=detailSheet(1024,`vec2 w=vec2(pf(p*6.,6.,5),pf(p*6.+3.,6.,5)),q=p+w*.030;vec4 A=facet(q*6.,6.),B=facet(q*15.+.4,15.),C=facet(q*37.+.2,37.);float r=rf(p*5.,5.,7),f=pf(p*14.,14.,6);
+ h=.16+.34*A.x+.20*B.x+.10*C.x+.24*r+.20*f;float cr=mix(.62,1.,A.y)*mix(.80,1.,B.y)*mix(.92,1.,C.y);h*=cr;v=.42+.42*pf(p*7.,7.,6)+(A.z-.5)*.30+(B.z-.5)*.16-.20*(1.-cr);`,8.,`
+/* flat-faced lumps with a seam between them: height, seam, id */
+vec4 facet(vec2 p,float per){vec2 i=floor(p),f=fract(p);float d1=9.,d2=9.;vec2 r1=vec2(0),c1=vec2(0);for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 o=vec2(x,y),c=mod(i+o,per);vec2 r=o+vec2(h21(c+3.3),h21(c+17.7))*.86+.07-f;float d=dot(r,r);if(d<d1){d2=d1;d1=d;r1=r;c1=c;}else if(d<d2)d2=d;}float e=sqrt(d2)-sqrt(d1);vec2 t=vec2(h21(c1+1.1),h21(c1+6.2))-.5;return vec4(sat(.5+dot(r1,t)*1.5+(h21(c1+9.4)-.5)*.6),smoothstep(0.,.13,e),h21(c1+12.7),e);}`);
 const tGround=detailSheet(1024,`float a=pf(p*18.,18.,5),b=wf(p*46.,46.,3),c=pf(p*110.,110.,2);h=.4+.35*a+.45*(b-.4)+.18*c;v=.5+.55*pf(p*9.,9.,6)+.18*c;`,7.);
+/* close-up turf: thousands of single blades lying every way, thicker in clumps */
+const tTurf=detailSheet(1024,`float cl=1.-wt(p*9.,9.),cl2=1.-wt(p*23.+.3,23.);float a=blades(p*34.,34.,.13),b=blades(p*52.+.5,52.,.12),c=blades(p*80.+.25,80.,.13);h=max(max(a*(.55+.6*cl2),b*.86),c*.66);h=h*.80+cl*.16;v=sat(h*.75+cl*.30+pf(p*5.,5.,4)*.30);`,6.,`
+float blades(vec2 p,float per,float wd){vec2 i=floor(p),f=fract(p);float h=0.;for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 o=vec2(x,y),c=mod(i+o,per);float a=h21(c+1.7)*TAU;vec2 q=f-o-vec2(h21(c+3.3),h21(c+17.7)),d=vec2(cos(a),sin(a));float u=dot(q,d)/.82,t=u*.5+.5,w=dot(q,vec2(-d.y,d.x))+(h21(c+9.1)-.5)*.5*t*t;float m=smoothstep(wd*(1.15-t),wd*.30*(1.15-t),abs(w))*step(abs(u),1.);h=max(h,m*(.30+.70*t)*(.55+.45*h21(c+5.1)));}return h;}`);
