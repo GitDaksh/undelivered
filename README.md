@@ -17,6 +17,7 @@ Created by **Daksh**.
 - A 40 x 40 km world: the home islands, a city with a harbour and a bridge, an ice coast with fjords and northern lights, a red desert with a slot canyon, jungle, stone towers, coral atolls, volcanoes and a graveyard of ships
 - 25 harbours, 54 places to find and an oddity on every small island
 - 32 side missions with their own characters: fires, rescues, races, treasure, photographs, a rocket launch
+- Postcards from the far corners of the map, each with a free ride there
 - Things that happen while you fly: forest fires, people in the water, runaway boats, geese, rival pilots
 - Stunts that fill a boost, 257 balloon letters, daring gaps to fly through, four hoop races
 - Four aircraft, eighteen paint schemes and three upgrades

@@ -57,10 +57,10 @@ void main(){vec3 P=vP;vec3 E=uCam-P;float dist=length(E);vec3 V=E/dist;vec2 q=vQ
  if(dist<5200.){float hit=0.;float t=18.;vec3 rr=normalize(vec3(R.x,max(R.y,.012),R.z));for(int i=0;i<9;i++){vec3 k=P+rr*t;float hh=textureLod(tHeight,wuv(k.xz),0.).r-uLvl;float e=hh-rr.y*t;hit=max(hit,smoothstep(-2.,14.,e));t*=1.85;}
   if(hit>0.){vec3 hc=(amb(vec3(0,1,0))*.9+uSunCol*max(uSun.y,.05)*.16)*vec3(.075,.085,.055)*2.2;rf=mix(rf,hc,hit*.72*smoothstep(5200.,2500.,dist)*(1.-sat(rg*2.2)*.5));}}
  /* mirror whatever is on screen: planes, piers, boats, houses */
- if(dist<520.){vec3 r0=P-uCam,rs=normalize(vec3(R.x,max(R.y,.015),R.z));float t=.35,pv=0.,jt=ign(gl_FragCoord.xy+mod(uFrame,64.)*5.588);bool hit=false;vec2 hu=vec2(0);
+ if(dist<520.){vec3 r0=P-uCam,rs=normalize(vec3(R.x,max(R.y,.015),R.z));float t=.35,pv=0.,jt=ign(gl_FragCoord.xy+mod(uFrame,64.)*5.588);bool hit=false;vec2 hu=vec2(0);float hs=0.;
   for(int i=0;i<17;i++){float st=t*(1.+jt*.30);vec4 c=uVPc*vec4(r0+rs*st,1.);if(c.w<1.)break;vec2 q2=c.xy/c.w*.5+.5;if(q2.x<0.||q2.x>1.||q2.y<0.||q2.y>1.)break;float dz=c.w-textureLod(tOp,q2,0.).a;
-   if(dz>0.&&dz<1.+st*.45){float a=pv,b=st;for(int k=0;k<4;k++){float m=(a+b)*.5;vec4 e=uVPc*vec4(r0+rs*m,1.);if(e.w>textureLod(tOp,e.xy/e.w*.5+.5,0.).a)b=m;else a=m;}vec4 e=uVPc*vec4(r0+rs*b,1.);hu=e.xy/e.w*.5+.5;hit=true;break;}pv=st;t=t*1.36+.22;}
-  if(hit){vec2 ed=smoothstep(vec2(0.),vec2(.05),hu)*smoothstep(vec2(1.),vec2(.95),hu);rf=mix(rf,textureLod(tOp,hu,0.).rgb,ed.x*ed.y*smoothstep(520.,300.,dist));}}
+   if(dz>0.&&dz<.8+st*.26){hs=st;float a=pv,b=st;for(int k=0;k<4;k++){float m=(a+b)*.5;vec4 e=uVPc*vec4(r0+rs*m,1.);if(e.w>textureLod(tOp,e.xy/e.w*.5+.5,0.).a)b=m;else a=m;}vec4 e=uVPc*vec4(r0+rs*b,1.);hu=e.xy/e.w*.5+.5;hit=true;break;}pv=st;t=t*1.36+.22;}
+  if(hit){vec2 ed=smoothstep(vec2(0.),vec2(.05),hu)*smoothstep(vec2(1.),vec2(.95),hu);rf=mix(rf,textureLod(tOp,hu,0.).rgb,ed.x*ed.y*smoothstep(520.,300.,dist)*exp(-hs*.0075));}}
  /* sun glitter from the slope statistics */
  vec3 H=normalize(uSun+V);float hn=max(dot(H,N),.001);float tn=(1.-hn*hn)/(hn*hn);float D=exp(-tn/(s2*2.))/(PI*2.*s2*hn*hn*hn*hn);float fh=.02+.98*pow(1.-max(dot(uSun,H),0.),5.);
  float nl=max(dot(N,uSun),0.);vec3 sp=uSunCol*min(fh*D/(4.*max(nv,.09)),340.)*vis*step(0.,uSun.y);
