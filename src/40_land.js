@@ -58,7 +58,7 @@ void main(){vec2 g=position.xz;vec2 w=iP.xy+g/32.*iP.z;float h=terr(w);float d=d
  float nf=smoothstep(1500.,500.,d);if(nf>0.&&h>.5){vec3 n=normalize(vec3(terr(w-vec2(7,0))-terr(w+vec2(7,0)),14.,terr(w-vec2(0,7))-terr(w+vec2(0,7))));float st=smoothstep(.72,.42,n.y);if(st>0.){float a=vn3(P*vec3(.052,.022,.052))-.5,b=vn3(P*vec3(.15,.07,.15))-.5;P+=n*(a*15.+b*6.)*st*nf*smoothstep(.5,9.,h);}}
  vP=P;gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);}`;
 const LAND_FS=LIGHT+`in vec3 vP;out vec4 o;uniform sampler2D tRock,tGround,tFor,tTurf;uniform float uSnow;uniform vec4 uTown[7],uCity,uVol[3];uniform float uLit;
-uniform float uPix;
+uniform float uPix;uniform sampler2D tTA,tTI;uniform vec4 uTile[25];
 /* three-way projection that only reads the sides that matter, with the level of detail worked out from the distance */
 vec3 gW;vec4 tri(sampler2D t,vec3 p,float s,float ld,out vec3 dn){vec3 q=p/s;float l=max(ld-log2(s),0.);dn=vec3(0);vec4 r=vec4(0);
  if(gW.x>0.){vec4 c=textureLod(t,q.zy,l);vec2 m=c.xy*2.-1.;dn+=vec3(0,m.y,m.x)*gW.x;r+=c*gW.x;}
@@ -120,8 +120,18 @@ void main(){vec3 P=vP;vec3 E=uCam-P;float dist=length(E);vec3 V=E/dist;
  float fm=smoothstep(.16,.55,fr)*(1.-rm*.8)*(1.-sm);float cn=.5,ff=smoothstep(900.,2800.,dist);if(fm>.004){cn=texture(tNoise,P.xz/58.).g;vec3 can=mix(vec3(.018,.030,.011),vec3(.062,.082,.026),cn*(.6+.8*n3.r));can=mix(can,vec3(.030,.038,.024),bio.w*.5);A=mix(A,mix(A*.36,can,.55+.45*ff),fm*.92);}
  if(blue>.004){vec3 bi=mix(vec3(.16,.42,.56),vec3(.62,.80,.88),sat(rk.w*.8+st*.5-.15));A=mix(A,bi,blue);ro=mix(ro,.28,blue*.6);}
  A=mix(A,vec3(.80,.84,.90)*(.93+.1*gr.z),sn);
+ /* lanes, yards, gardens and squares in the villages */float pave=0.;
+ if(dist<6500.&&P.y>1.1){int ti=int(texelFetch(tTI,ivec2(P.xz/640.+32.),0).r*255.+.5);if(ti<25){vec4 T=uTile[ti];vec2 q=(P.xz-T.xy)/T.z*.5+.5;if(all(greaterThan(q,vec2(.006)))&&all(lessThan(q,vec2(.994)))){
+  float px=dist*uPix/max(dot(N,V),.15);vec4 m=textureLod(tTA,(vec2(ti%5,ti/5)+q)*.2,max(0.,log2(px*128./T.z)));float w=max(.022,px/12.),sty=T.w,ok=smoothstep(.55,.32,slope)*smoothstep(1.1,2.1,P.y);
+  if(max(max(m.r,m.a),max(m.g,m.b))>.10){vec4 s1=texture(tRock,P.xz/(sty<.5?3.4:2.9)),s2=texture(tRock,P.zx/7.3+.3);float e1=(n3.r-.5)*.10+(gr.w-.5)*.05;
+   /* yards: beaten earth, gravel, swept snow */float yd=smoothstep(.40,.74,m.g+(n3.g-.5)*.42+(gr.z-.5)*.12)*ok;vec3 yc=sty<.5?vec3(.335,.265,.175):sty<1.5?vec3(.235,.215,.180):sty<2.5?vec3(.255,.195,.125):sty<3.5?vec3(.60,.415,.255):sty<4.5?vec3(.60,.63,.69):vec3(.60,.51,.37);A=mix(A,yc*(.66+.62*gr.z)*(.82+.36*n3.r),yd*.92);
+   /* garden beds in rows, each with its own crop */float gd=smoothstep(.5-w,.5+w,m.b)*ok*(sty>3.5&&sty<4.5?0.:sty>2.5&&sty<3.5?.35:1.);if(gd>.01){vec2 gp=P.xz*mat2(.82,-.57,.57,.82)+(n3.rg-.5)*.8;float id=h21(floor(gp/vec2(5.2,3.4))+3.),rw=.5+.5*sin(gp.y*TAU/1.15),rk1=smoothstep(.35,.75,rw)*smoothstep(260.,60.,dist)+.5*smoothstep(60.,260.,dist);vec3 pl=id<.34?vec3(.062,.120,.028):id<.60?vec3(.120,.165,.045):id<.70?vec3(.120,.095,.150):id<.86?vec3(.090,.140,.070):id<.94?vec3(.190,.165,.045):vec3(.165,.075,.045);A=mix(A,mix(vec3(.105,.068,.042)*(.7+.6*gr.z),pl*(.55+.9*gr.w),rk1*.85),gd*(1.-smoothstep(.80,.95,m.g)));}
+   /* lanes and squares */float rd=smoothstep(.5-w,.5+w,m.r+e1)*ok,sq=smoothstep(.5-w,.5+w,m.a+e1*.4)*ok;if(sty<1.5){vec3 cb=(sty<.5?mix(vec3(.30,.255,.195),vec3(.50,.43,.34),s1.w):mix(vec3(.17,.165,.16),vec3(.33,.32,.30),s1.w))*(.42+.95*s1.z)*(.85+.3*n3.r);pave=max(rd,sq);A=mix(A,cb,pave*.95);}
+   else{vec3 tc=sty<2.5?vec3(.315,.235,.150):sty<3.5?vec3(.66,.475,.30):sty<4.5?vec3(.50,.53,.60):vec3(.70,.62,.47);/* wheel ruts */float ru=smoothstep(.035,.0,abs(m.r-.575))*(sty<2.5?.35:.16);A=mix(A,tc*(.70+.55*gr.z)*(1.-ru),max(rd,sq*.9)*.9);pave=max(rd,sq)*.4;}
+   /* dirt and shade at the foot of the walls */A*=1.-.50*smoothstep(.80,1.,m.g)*ok;sm*=1.-max(rd,yd);rm*=1.-max(rd,yd)*.8;fm*=1.-max(rd,yd);
+   /* pools of lamplight */if(uNight>.01)em+=vec3(1.,.52,.20)*uNight*(.006+.055*smoothstep(.52,.74,texture(tNoise,P.xz/43.).r))*smoothstep(.30,.60,max(max(m.r,m.a),m.g*.62));}}}}
  /* detail relief */
- vec3 dn=mix(vec3(gr.x*2.-1.,0,gr.y*2.-1.)*.75*md+vec3(gr2.x*2.-1.,0,gr2.y*2.-1.)*.55*md+tdn*.8*(1.-sm)*(1.-ct),(d1*1.25*md+d2*.95*nr+d3*.8),max(rm,.0));dn*=1.-sn*.7;dn*=1.-.62*sm*(1.-rm);
+ vec3 dn=mix(vec3(gr.x*2.-1.,0,gr.y*2.-1.)*.75*md+vec3(gr2.x*2.-1.,0,gr2.y*2.-1.)*.55*md+tdn*.8*(1.-sm)*(1.-ct),(d1*1.25*md+d2*.95*nr+d3*.8),max(rm,.0));dn*=1.-sn*.7;dn*=1.-.62*sm*(1.-rm);if(pave>.01){vec4 s1=texture(tRock,P.xz/3.1);dn=mix(dn,vec3(s1.x*2.-1.,0.,s1.y*2.-1.)*1.1*nr,pave*.9);}
  if(fm>.01){vec2 ce=vec2(.012,0.);float cb=(texture(tNoise,P.xz/58.+ce).g-texture(tNoise,P.xz/58.-ce).g),cbb=(texture(tNoise,P.xz/58.+ce.yx).g-texture(tNoise,P.xz/58.-ce.yx).g);dn=mix(dn,vec3(-cb,0.,-cbb)*2.4,fm*(1.-rm*.7)*(.35+.65*ff));}
  N=normalize(N+dn);
  float wet=smoothstep(1.7,.25,P.y+(n3.r-.5)*.8)*step(-3.,P.y);A*=1.-.52*wet;ro=mix(ro,.34,wet*.8);ro=mix(ro,.62,uRain*.7);A*=1.-uRain*.28;
@@ -130,7 +140,7 @@ void main(){vec3 P=vP;vec3 E=uCam-P;float dist=length(E);vec3 V=E/dist;
 
  /* light thrown down into the streets by the walls around them */if(ct>.01)c+=A*uSunCol*(max(uSun.y,0.)*.05+.004)*ct*vec3(1.,.93,.84)*(1.-uNight);
  c+=em*(.25+.75*(1.-sm));o=vec4(c,1);}`;
-const landU={tRock:u(tRock),tGround:u(tGround),tTurf:u(tTurf),tFor:u(null),uSnow:u(1050),uTown:u(Array.from({length:7},()=>new V4(0,0,1,0))),uCity:u(new V4(0,0,0,0)),uVol:u([new V4(0,0,1,0),new V4(0,0,1,0),new V4(0,0,1,0)]),uLit:u(0),uPix:u(.0012)};
+const landU={tTA:u(null),tTI:u(null),uTile:u(Array.from({length:25},()=>new V4(0,0,1,0))),tRock:u(tRock),tGround:u(tGround),tTurf:u(tTurf),tFor:u(null),uSnow:u(1050),uTown:u(Array.from({length:7},()=>new V4(0,0,1,0))),uCity:u(new V4(0,0,0,0)),uVol:u([new V4(0,0,1,0),new V4(0,0,1,0),new V4(0,0,1,0)]),uLit:u(0),uPix:u(.0012)};
 const landMat=mat(LAND_VS,LAND_FS,landU);const land=new THREE.Mesh(patchGeo,landMat);land.frustumCulled=false;land.renderOrder=10;
 /* height bounds for culling: 32 cells of 64 texels down to 80 m leaves */
 const LV=[];{let n=MAPN/8;let mx=new Float32Array(n*n).fill(-1e9),mn=new Float32Array(n*n).fill(1e9);for(let j=0;j<MAPN;j++)for(let i=0;i<MAPN;i++){const k=(j>>3)*n+(i>>3),h=HM[j*MAPN+i];if(h>mx[k])mx[k]=h;if(h<mn[k])mn[k]=h}/* a patch also owns the slope that runs into its neighbour */for(let b=0;b<n;b++)for(let a=0;a<n;a++){const k=b*n+a;let m=mx[k];const x0=a*8-2,z0=b*8-2;for(let q=0;q<12;q++)for(const[i,j]of[[x0+q,z0],[x0+q,z0+1],[x0+q,z0+10],[x0+q,z0+11],[x0,z0+q],[x0+1,z0+q],[x0+10,z0+q],[x0+11,z0+q]]){if(i<0||j<0||i>=MAPN||j>=MAPN)continue;const h=HM[j*MAPN+i];if(h>m)m=h}mx[k]=m}LV.push({n,mx,mn});

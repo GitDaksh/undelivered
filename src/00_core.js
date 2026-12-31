@@ -28,7 +28,7 @@ const mxA=renderer.capabilities.getMaxAnisotropy(),ANISO=Math.min(4,mxA),ANISO2=
 /* ---- uniforms every material shares ---- */
 const u=v=>({value:v});
 const G={uTime:u(0),uFrame:u(0),uCam:u(new V3),uSun:u(new V3(.5,.5,0)),uSunCol:u(new V3(8,7.5,7)),uSunHi:u(new V3(8,7.5,7)),
- uSkySun:u(new V3(.5,.5,0)),uMoon:u(new V3(0,1,0)),uNight:u(0),uFlash:u(0),uFlashP:u(new V3),uRain:u(0),
+ uSkySun:u(new V3(.5,.5,0)),uMoon:u(new V3(0,1,0)),uNight:u(0),uTG:u(new V4(0,0,1,0)),uFlash:u(0),uFlashP:u(new V3),uRain:u(0),
  tHeight:u(null),tNrm:u(null),tCeil:u(null),tCSh:u(null),uCSA:u(new V3(0,0,1/16000)),tPano:u(null),tNoise:u(null),tSky:u(null),
  tShel:u(null),tBio:u(null),tBio2:u(null),tWx:u(null),tC3:u(null),
  uCl:u(new V4(1100,2100,.5,.035)),uCl2:u(new V4(.35,1,0,0)),
@@ -40,7 +40,7 @@ const HEAD=`precision highp float;precision highp int;precision highp sampler2D;
 #define PI 3.14159265
 #define TAU 6.2831853
 #define sat(x) clamp(x,0.,1.)
-uniform float uTime,uFrame,uNight,uFlash,uRain;uniform vec3 uCam,uSun,uSunCol,uSunHi,uSkySun,uMoon,uCSA,uHazeCol,uFlashP,uBeamP;
+uniform float uTime,uFrame,uNight,uFlash,uRain;uniform vec4 uTG;uniform vec3 uCam,uSun,uSunCol,uSunHi,uSkySun,uMoon,uCSA,uHazeCol,uFlashP,uBeamP;
 uniform sampler2D tHeight,tNrm,tCeil,tCSh,tPano,tNoise,tSky,tShel,tBio,tBio2,tWx,tShA,tShB,tShC;uniform sampler3D tC3;
 uniform vec4 uCl,uCl2,uHaze,uBeam;uniform mat4 uShA,uShB,uShC;uniform vec3 uShOn;
 vec2 wuv(vec2 p){return p/40960.+.5;}
@@ -90,6 +90,7 @@ vec3 surf(vec3 P,vec3 N,vec3 V,vec3 alb,float ro,float me,float ao,float vis){
  vec3 am=amb(N);c+=dif*am*ao;/* rough things mirror nothing you could make out */c+=(ro>.8?am*.74:pano(R,ro*6.5))*(Fr*(1.-ro*.45))*so;
  /* bounce from the sunlit ground or sea */
  c+=dif*uSunCol*(max(uSun.y,0.)*.8+.06)*vec3(.100,.084,.060)*sat(.5-N.y*.5)*ao;
+ /* lamplight in the nearest town after dark */if(uTG.w>.001){vec2 q=P.xz-uTG.xy;float g=uTG.w*exp(-dot(q,q)/(uTG.z*uTG.z));c+=dif*vec3(1.,.55,.24)*g*exp(-max(P.y-9.,0.)/16.)*(.75+.25*N.y)*ao;}
  if(uFlash>.001){vec3 l=normalize(uFlashP-P);c+=dif*vec3(.75,.85,1.)*uFlash*(max(dot(N,l),0.)*.8+.12);}
  return c;}
 `;
@@ -122,10 +123,19 @@ const detailSheet=(n,hexpr,k,pre='')=>{const a=RT(n,n,{rep:1}),b=RT(n,n,{mip:1,r
  pass(NOISE+pre+`out vec4 o;void main(){vec2 p=gl_FragCoord.xy/${n}.;float h,v;${hexpr}o=vec4(h,v,0,1);}`).run(a);
  pass(`uniform sampler2D t;out vec4 o;void main(){vec2 p=gl_FragCoord.xy/${n}.,e=vec2(1./${n}.,0);vec2 c=texture(t,p).rg;
   float x=texture(t,p+e).r-texture(t,p-e).r,y=texture(t,p+e.yx).r-texture(t,p-e.yx).r;vec3 N=normalize(vec3(-x*${k.toFixed(1)},-y*${k.toFixed(1)},1.));o=vec4(N.xy*.5+.5,sat(c.r),sat(c.g));}`,{t:u(a.texture)}).run(b);a.dispose();return b.texture};
-const tRock=detailSheet(1024,`vec2 w=vec2(pf(p*6.,6.,5),pf(p*6.+3.,6.,5)),q=p+w*.030;vec4 A=facet(q*6.,6.),B=facet(q*15.+.4,15.),C=facet(q*37.+.2,37.);float r=rf(p*5.,5.,7),f=pf(p*14.,14.,6);
- h=.16+.34*A.x+.20*B.x+.10*C.x+.24*r+.20*f;float cr=mix(.62,1.,A.y)*mix(.80,1.,B.y)*mix(.92,1.,C.y);h*=cr;v=.42+.42*pf(p*7.,7.,6)+(A.z-.5)*.30+(B.z-.5)*.16-.20*(1.-cr);`,8.,`
+/* weathered rock: beds lying on each other, joints across them, broken edges and grit. v is up on a cliff face */
+const tRock=detailSheet(1024,`vec2 w=vec2(pf(p*5.,5.,5),pf(p*5.+3.,5.,5));float r=rf(p*4.+w*.10,4.,7),f=pf(p*16.,16.,6),g=pf(p*3.+1.7,3.,3);
+ vec3 A=beds(p+vec2(w.x*.030,0.),7.,pf(p*vec2(3.,2.),3.,4)*2.1,1.,.13),B=beds(p.xy+vec2(w.y*.022,.013),19.,pf(p*vec2(5.,4.)+2.,5.,4)*2.6,5.,.16);vec4 C=facet((p+w*.02)*31.,31.);
+ float kA=smoothstep(.02,.30,g+.18),kB=smoothstep(.25,-.10,g);
+ h=.10+.30*mix(.5,A.x,.35+.65*kA)+.20*mix(.5,B.x,.25+.75*kB)+.09*C.x+.34*r+.24*f;
+ float cr=mix(1.,mix(.56,1.,A.y),.30+.70*kA)*mix(1.,mix(.70,1.,B.y),.25+.75*kB)*mix(.94,1.,C.y);h*=cr;
+ v=.44+.42*pf(p*6.,6.,6)+(A.z-.5)*.26*(.4+.6*kA)+(B.z-.5)*.18-.22*(1.-cr);`,8.,`
 /* flat-faced lumps with a seam between them: height, seam, id */
-vec4 facet(vec2 p,float per){vec2 i=floor(p),f=fract(p);float d1=9.,d2=9.;vec2 r1=vec2(0),c1=vec2(0);for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 o=vec2(x,y),c=mod(i+o,per);vec2 r=o+vec2(h21(c+3.3),h21(c+17.7))*.86+.07-f;float d=dot(r,r);if(d<d1){d2=d1;d1=d;r1=r;c1=c;}else if(d<d2)d2=d;}float e=sqrt(d2)-sqrt(d1);vec2 t=vec2(h21(c1+1.1),h21(c1+6.2))-.5;return vec4(sat(.5+dot(r1,t)*1.5+(h21(c1+9.4)-.5)*.6),smoothstep(0.,.13,e),h21(c1+12.7),e);}`);
+vec4 facet(vec2 p,float per){vec2 i=floor(p),f=fract(p);float d1=9.,d2=9.;vec2 r1=vec2(0),c1=vec2(0);for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 o=vec2(x,y),c=mod(i+o,per);vec2 r=o+vec2(h21(c+3.3),h21(c+17.7))*.86+.07-f;float d=dot(r,r);if(d<d1){d2=d1;d1=d;r1=r;c1=c;}else if(d<d2)d2=d;}float e=sqrt(d2)-sqrt(d1);vec2 t=vec2(h21(c1+1.1),h21(c1+6.2))-.5;return vec4(sat(.5+dot(r1,t)*1.5+(h21(c1+9.4)-.5)*.6),smoothstep(0.,.13,e),h21(c1+12.7),e);}
+/* n beds one above the other, each cut into blocks of its own length: height, seam, id */
+vec3 beds(vec2 p,float n,float wob,float sd,float sw){float y=p.y*n+wob,i=floor(y),f=y-i,ri=mod(i,n);float cnt=max(2.,floor(n*(.22+.50*h21(vec2(ri+.5,sd)))));float x=p.x*cnt+h21(vec2(ri+2.5,sd+3.))*7.,ix=mod(floor(x),cnt),fx=fract(x);
+ float id=h21(vec2(ix*7.3+ri*3.1+.7,sd+ri*1.7)),rw=h21(vec2(ri+7.7,sd+9.));vec2 t=vec2(h21(vec2(id*91.,sd+.2)),h21(vec2(id*57.,sd+1.4)))-.5;
+ float ex=min(fx,1.-fx)/cnt*n,ey=min(f,1.-f);return vec3(sat(.5+(rw-.5)*.55+(id-.5)*.55+(fx-.5)*t.x*.55+(f-.5)*(.35+t.y*.6)),smoothstep(0.,sw,min(ex*.9,ey)),id);}`);
 const tGround=detailSheet(1024,`float a=pf(p*18.,18.,5),b=wf(p*46.,46.,3),c=pf(p*110.,110.,2);h=.4+.35*a+.45*(b-.4)+.18*c;v=.5+.55*pf(p*9.,9.,6)+.18*c;`,7.);
 /* close-up turf: thousands of single blades lying every way, thicker in clumps */
 const tTurf=detailSheet(1024,`float cl=1.-wt(p*9.,9.),cl2=1.-wt(p*23.+.3,23.);float a=blades(p*34.,34.,.13),b=blades(p*52.+.5,52.,.12),c=blades(p*80.+.25,80.,.13);h=max(max(a*(.55+.6*cl2),b*.86),c*.66);h=h*.80+cl*.16;v=sat(h*.75+cl*.30+pf(p*5.,5.,4)*.30);`,6.,`

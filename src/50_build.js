@@ -12,7 +12,7 @@ class Builder{constructor(){this.p=[];this.n=[];this.c=[];this.m=[];this.i=[];th
   if(!N){N=new Float32Array(P.length);const a=new V3,e=new V3,f=new V3;for(let k=0;k<I.length;k+=3){const[x,y,z]=[I[k]*3,I[k+1]*3,I[k+2]*3];a.set(P[x],P[x+1],P[x+2]);e.set(P[y]-a.x,P[y+1]-a.y,P[y+2]-a.z);f.set(P[z]-a.x,P[z+1]-a.y,P[z+2]-a.z);e.cross(f);for(const w of[x,y,z]){N[w]+=e.x;N[w+1]+=e.y;N[w+2]+=e.z}}}
   for(let k=0;k<P.length;k+=3){v.set(P[k],P[k+1],P[k+2]).applyMatrix4(this.M);this.p.push(v.x,v.y,v.z);v.set(N[k],N[k+1],N[k+2]).applyMatrix3(q).normalize();this.n.push(v.x,v.y,v.z);const cc=o.cf?o.cf(P[k],P[k+1],P[k+2]):col;this.c.push(...cc);this.m.push(...ma)}
   for(let k=0;k<I.length;k+=3)flip?this.i.push(b+I[k],b+I[k+2],b+I[k+1]):this.i.push(b+I[k],b+I[k+1],b+I[k+2]);return this}
- box(w,h,d,o,x=0,y=0,z=0){const P=[],I=[],N=[];const f=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];for(const n of f){const u=n[1]?[1,0,0]:[0,1,0],t=[n[1]*u[2]-n[2]*u[1],n[2]*u[0]-n[0]*u[2],n[0]*u[1]-n[1]*u[0]];const b=P.length/3;for(const[a,c]of[[-1,-1],[1,-1],[1,1],[-1,1]]){P.push(x+(n[0]+t[0]*a+u[0]*c)*w/2,y+(n[1]+t[1]*a+u[1]*c)*h/2,z+(n[2]+t[2]*a+u[2]*c)*d/2);N.push(...n)}I.push(b,b+1,b+2,b,b+2,b+3)}return this.raw(P,I,o,N)}
+ box(w,h,d,o,x=0,y=0,z=0){const P=[],I=[],N=[];const f=[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]];for(const n of f){const u=n[1]?[1,0,0]:[0,1,0],t=[n[1]*u[2]-n[2]*u[1],n[2]*u[0]-n[0]*u[2],n[0]*u[1]-n[1]*u[0]];const b=P.length/3;for(const[a,c]of[[-1,-1],[1,-1],[1,1],[-1,1]]){P.push(x+(n[0]+t[0]*a+u[0]*c)*w/2,y+(n[1]+t[1]*a+u[1]*c)*h/2,z+(n[2]+t[2]*a+u[2]*c)*d/2);N.push(...n)}/* counter-clockwise from outside: the other way round every wall is lit from behind */I.push(b,b+2,b+1,b,b+3,b+2)}return this.raw(P,I,o,N)}
  /* loft through rings: rings[k] = array of [x,y,z], all the same length, closed */
  loft(R,o,cap=1,open=0){const n=R[0].length,P=[],I=[];R.forEach(r=>r.forEach(v=>P.push(...v)));const w=open?n-1:n;for(let k=0;k<R.length-1;k++)for(let i=0;i<w;i++){const a=k*n+i,b=k*n+(i+1)%n,c=a+n,d=b+n;I.push(a,b,c,b,d,c)}
   const N=new Float32Array(P.length),a=new V3,e=new V3,f=new V3;for(let k=0;k<I.length;k+=3){const[x,y,z]=[I[k]*3,I[k+1]*3,I[k+2]*3];a.set(P[x],P[x+1],P[x+2]);e.set(P[y]-a.x,P[y+1]-a.y,P[y+2]-a.z);f.set(P[z]-a.x,P[z+1]-a.y,P[z+2]-a.z);e.cross(f);for(const w of[x,y,z]){N[w]+=e.x;N[w+1]+=e.y;N[w+2]+=e.z}}
@@ -32,7 +32,8 @@ in vec4 iA,iB;in vec3 iC;
 out vec3 vP,vN,vL,vC,vLN;out vec4 vM;out float vS;
 void main(){vec3 p=position,n=normal;vS=0.;vC=col;vL=position;vLN=normal;vM=mt;
 #ifdef INST
- float c=cos(iB.x),s=sin(iB.x);mat3 R=mat3(c,0,-s,0,1,0,s,0,c);vL=p*vec3(iB.y,iB.z,iB.y);p=R*vL+iA.xyz;n=normalize(R*(n/vec3(iB.y,iB.z,iB.y)));vS=iA.w;if((mt.w>3.5&&mt.w<4.5)||(mt.w>15.5&&mt.w<17.5)||mt.w>18.5)vC=col*iC;if(col.r<0.)vC=iC.brg*-col;
+ float c=cos(iB.x),s=sin(iB.x);mat3 R=mat3(c,0,-s,0,1,0,s,0,c);vL=p*vec3(iB.y,iB.z,iB.y);p=R*vL+iA.xyz;n=normalize(R*(n/vec3(iB.y,iB.z,iB.y)));vS=iA.w;if((mt.w>3.5&&mt.w<4.5)||(mt.w>15.5&&mt.w<17.5)||mt.w>18.5)vC=col*iC;if(col.r<0.){if(col.r<-.9)vC=iC.brg*-col;else{/* shutters and doors: one of eight paints for each house */int k=int(fract(iA.w*7.31)*8.);vC=(k==0?vec3(.075,.200,.120):k==1?vec3(.070,.190,.330):k==2?vec3(.120,.330,.340):k==3?vec3(.330,.075,.050):k==4?vec3(.480,.300,.095):k==5?vec3(.270,.340,.370):k==6?vec3(.170,.100,.055):vec3(.200,.300,.170))*(-col*1.9);}}
+ /* roofs: fired clay from pale to dark, or slate */if(mt.w>4.5&&mt.w<5.5){float k=fract(iA.w*5.7+.13);vC=iB.w>.5&&k>.22?mix(vec3(.115,.125,.145),vec3(.190,.190,.195),fract(k*3.7)):col*mix(vec3(.66,.74,.86),vec3(1.24,1.16,1.),k);}
 #endif
  vec4 w=modelMatrix*vec4(p,1.);vP=w.xyz;vN=mat3(modelMatrix)*n;
 #ifdef DEPTH

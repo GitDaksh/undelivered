@@ -10,7 +10,7 @@ const cloth=(()=>{const b=new Builder(),P=[],I=[];for(let j=0;j<=6;j++)for(let i
 const lost=(()=>{const b=new Builder();hull(b,4.3,1.5,.8,{r:.7,p:PT.paint,cf:(x,y)=>y>.68?C.wood:[.16,.30,.22]});person(b,.1,.05,.5,.4,{coat:[.45,.30,.06],hat:0,hair:[.20,.12,.06],h:.72,wave:1});person(b,-.1,-.1,-.7,.2,{coat:[.10,.20,.34],hat:0,hair:[.30,.20,.10],h:.58});const o=placed(b,SOSP[0],0,SOSP[1],.6,5000);o.visible=false;return o})();
 const pouchM=(()=>{const b=new Builder();b.sphere(.34,{c:[.34,.22,.11],r:.8,p:PT.leather},2,[1,1.25,.8]);b.box(.22,2.6,.04,o3([.70,.08,.05],PT.cloth),0,1.7,0);const o=mesh(b);o.visible=false;scene.add(o);return o})();
 const gates=[];const gateAt=i=>{while(gates.length<=i){const o=new THREE.Mesh(gateGeo,solid);o.visible=false;scene.add(o);gates.push(o)}return gates[i]};
-function cull(){const p=cam.position;for(const m of townMeshes)if(m.userData.force!==0){const d=m.userData.c.distanceTo(p)-(m.userData.R||0);m.visible=d<m.userData.far&&d>=(m.userData.min??-1e9)}}
+function cull(){const p=cam.position;for(const m of townMeshes)if(m.userData.force!==0){const d=m.userData.c.distanceTo(p)-(m.userData.R||0);m.visible=d<m.userData.far&&d>=(m.userData.min??-1e9)}houseTick()}
 /* ---- where things are ---- */
 const HP=k=>{const m=HARB[k].moor;return{x:m.x,z:m.z,y:HARB[k].lake?HARB[k].lake.y:0}};
 function storyTarget(){const s=curStep();if(!s)return null;if(s.kind=='moor')return HP(s.at);if(s.kind=='ship')return{x:SHIP.x,z:SHIP.z,y:14};if(s.kind=='drop')return{x:s.at[0],z:s.at[1],y:s.at[2]};return{x:s.at[0],z:s.at[1],y:2}}
